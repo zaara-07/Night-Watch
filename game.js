@@ -175,6 +175,7 @@
         progress = { unlockedUpTo: 1, completed: [], levelBest: {}, levelRatings: {} };
         saveProgress(progress);
         ui.renderLevelSelect(progress);
+        syncHUD();
         ui.showToast('PROGRESS RESET', 1800);
       },
       onResume: () => setPaused(false),
@@ -349,7 +350,17 @@
       syncHUD();
     }
 
+    function clearMovementInputs() {
+      input.up = false;
+      input.down = false;
+      input.left = false;
+      input.right = false;
+      input.sprint = false;
+      input.defend = false;
+    }
+
     function returnToTitle() {
+      clearMovementInputs();
       loadNightState(1, false);
       mode = 'title';
       ui.setMode('title');
@@ -357,24 +368,25 @@
     }
 
     function openLevelSelect() {
-      prevModeBeforeSelect = mode === 'levelSelect' ? 'title' : mode;
+      if (mode !== 'levelSelect' && mode !== 'instructions' && mode !== 'settings') {
+        prevModeBeforeSelect = mode;
+      }
       ui.renderLevelSelect(progress);
       mode = 'levelSelect';
       ui.setMode('levelSelect');
     }
 
     function closeLevelSelect() {
-      if (prevModeBeforeSelect === 'paused') {
-        mode = 'paused';
-        ui.setMode('paused');
-      } else {
-        mode = 'title';
-        ui.setMode('title');
-      }
+      const validReturnModes = ['title', 'paused', 'levelComplete', 'victory', 'gameOver'];
+      const target = validReturnModes.includes(prevModeBeforeSelect) ? prevModeBeforeSelect : 'title';
+      mode = target;
+      ui.setMode(target);
+      if (target === 'title') syncHUD();
     }
 
     function setPaused(paused) {
       if (paused && mode === 'playing') {
+        clearMovementInputs();
         mode = 'paused';
         ui.setMode('paused');
       } else if (!paused && mode === 'paused') {
@@ -448,7 +460,7 @@
       ui.updateHUD({
         roman: level.roman,
         levelName: level.name,
-        clearedCount: progress.completed.length,
+        clearedCount: progress.completed.filter((n) => n >= 1 && n <= NW.Levels.TOTAL_CAMPAIGN_NIGHTS).length,
         hp: player.hp,
         maxHp: player.maxHp,
         oil: player.oil,
@@ -625,25 +637,28 @@
         saveBestScore(bestScore);
       }
 
-      // Mark this night completed, unlock next, and save best score & rating!
-      if (!progress.completed.includes(currentNight)) {
-        progress.completed.push(currentNight);
+      // Mark campaign night completed, unlock next, and save best score & rating!
+      if (currentNight >= 1 && currentNight <= NW.Levels.TOTAL_CAMPAIGN_NIGHTS) {
+        if (!progress.completed.includes(currentNight)) {
+          progress.completed.push(currentNight);
+        }
+        const nextUnlock = Math.min(NW.Levels.TOTAL_CAMPAIGN_NIGHTS, currentNight + 1);
+        if (nextUnlock > progress.unlockedUpTo) {
+          progress.unlockedUpTo = nextUnlock;
+        }
+        const prevBest = progress.levelBest[currentNight] || 0;
+        if (nightFinalScore > prevBest) {
+          progress.levelBest[currentNight] = nightFinalScore;
+        }
+        const gradeOrder = { D: 1, C: 2, B: 3, A: 4, S: 5 };
+        const prevGrade = progress.levelRatings[currentNight];
+        if (!prevGrade || (gradeOrder[rating.grade] || 0) >= (gradeOrder[prevGrade] || 0)) {
+          progress.levelRatings[currentNight] = rating.grade;
+        }
+        saveProgress(progress);
       }
-      const nextUnlock = Math.min(NW.Levels.TOTAL_CAMPAIGN_NIGHTS, currentNight + 1);
-      if (nextUnlock > progress.unlockedUpTo) {
-        progress.unlockedUpTo = nextUnlock;
-      }
-      const prevBest = progress.levelBest[currentNight] || 0;
-      if (nightFinalScore > prevBest) {
-        progress.levelBest[currentNight] = nightFinalScore;
-      }
-      const gradeOrder = { D: 1, C: 2, B: 3, A: 4, S: 5 };
-      const prevGrade = progress.levelRatings[currentNight];
-      if (!prevGrade || (gradeOrder[rating.grade] || 0) >= (gradeOrder[prevGrade] || 0)) {
-        progress.levelRatings[currentNight] = rating.grade;
-      }
-      saveProgress(progress);
 
+      clearMovementInputs();
       ui.sound.play('victory');
       syncHUD();
 
@@ -665,7 +680,7 @@
         bestScore
       };
 
-      if (currentNight === NW.Levels.TOTAL_CAMPAIGN_NIGHTS) {
+      if (currentNight >= NW.Levels.TOTAL_CAMPAIGN_NIGHTS && level.cycle === 0) {
         mode = 'victory';
         ui.showVictory(summaryStats);
       } else {
@@ -680,6 +695,7 @@
         saveBestScore(bestScore);
       }
       const counts = NW.Resources.getCounts(level.braziers, level.resources);
+      clearMovementInputs();
       mode = 'gameOver';
       ui.sound.play('gameOver');
       ui.showGameOver(reason, {
@@ -1781,6 +1797,7 @@
           radius: 1,
           aimAngle: 0,
           lanternHalfCone: 0.4,
+          isBeamActive: () => false,
           getLanternX: () => -999,
           getLanternY: () => -999,
           getLanternRange: () => 0
@@ -2147,7 +2164,7 @@
     window.addEventListener('keydown', (e) => handleKey(e, true));
     window.addEventListener('keyup', (e) => handleKey(e, false));
     window.addEventListener('blur', () => {
-      input.up = input.down = input.left = input.right = input.sprint = input.defend = false;
+      clearMovementInputs();
     });
 
     canvas.addEventListener('contextmenu', (e) => {
