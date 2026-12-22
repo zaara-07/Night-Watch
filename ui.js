@@ -153,6 +153,10 @@
             playTone(587.33, 587.33, 0.65, 'sine', 0.13, 0.28);
             playTone(783.99, 783.99, 0.9, 'sine', 0.11, 0.42);
             break;
+          case 'thunder':
+            playNoise(0.9, 140, 0.22);
+            playTone(72, 34, 0.85, 'sawtooth', 0.06);
+            break;
           case 'gameOver':
             playTone(293.66, 277.18, 0.5, 'triangle', 0.12, 0);
             playTone(220, 196, 0.75, 'sine', 0.12, 0.28);

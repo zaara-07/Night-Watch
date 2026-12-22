@@ -114,13 +114,20 @@
         ]);
       }
 
-      // ---- 1. Central Roaring Campfire (warm orange heart scaled by fuel!) ----
+      // ---- 1. Central Roaring Campfire (unstable wind-whipped flicker in storms!) ----
       if (level.campfire) {
         const cf = level.campfire;
         const fuelRatio = C.clamp(cf.fuel / cf.maxFuel, 0, 1);
-        const fStep = Math.floor(time * (fuelRatio > 0.3 ? 10 : 16));
-        const cfFlick = Math.sin(fStep * 1.9) * 0.045 + Math.cos(fStep * 3.1) * 0.025;
-        const cfRad = Math.max(46, C.lerp(56, 232 * visScale, Math.pow(fuelRatio, 0.68)) + cfFlick * 130);
+        const fStep = Math.floor(time * (level.unstableFire ? 18 : (fuelRatio > 0.3 ? 10 : 16)));
+        let cfFlick = Math.sin(fStep * 1.9) * 0.045 + Math.cos(fStep * 3.1) * 0.025;
+        let gustDip = 1.0;
+        if (level.unstableFire) {
+          // Dramatic wind-gust instability dips campfire warmth briefly!
+          const gust = Math.sin(time * 2.1) * Math.sin(time * 5.7);
+          gustDip = C.clamp(0.84 + gust * 0.24, 0.58, 1.06);
+          cfFlick += Math.sin(fStep * 4.3) * 0.08;
+        }
+        const cfRad = Math.max(44, C.lerp(56, 232 * visScale * gustDip, Math.pow(fuelRatio, 0.68)) + cfFlick * 130);
         const cfFan = traceFan(cf.x, cf.y, 0, Math.PI * 2, cfRad, 52, occluders);
 
         lctx.save();

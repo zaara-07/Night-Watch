@@ -529,13 +529,111 @@
     }
   }
 
+  /**
+   * Draws solid rolling/sliding storm timber moving obstacles with track guides.
+   */
+  function drawMovingObstacles(ctx, movingObstacles) {
+    if (!movingObstacles || movingObstacles.length === 0) return;
+    for (let i = 0; i < movingObstacles.length; i++) {
+      const m = movingObstacles[i];
+      // Subtle muddy track rail showing obstacle sweep path
+      if (m.points.length >= 2) {
+        const ax = m.points[0].x * 0.5;
+        const ay = m.points[0].y * 0.5;
+        const bx = m.points[1].x * 0.5;
+        const by = m.points[1].y * 0.5;
+        for (let t = 0; t <= 1; t += 0.2) {
+          px(ctx, ax + (bx - ax) * t - 1, ay + (by - ay) * t - 1, 2, 2, 'rgba(130, 108, 86, 0.42)');
+        }
+      }
+
+      const x = Math.floor((m.x - m.w * 0.5) * 0.5);
+      const y = Math.floor((m.y - m.h * 0.5) * 0.5);
+      const w = Math.floor(m.w * 0.5);
+      const h = Math.floor(m.h * 0.5);
+
+      // Ground shadow
+      px(ctx, x + 1, y + 2, w, h, 'rgba(5, 10, 22, 0.58)');
+      // Heavy wet timber barricade log
+      px(ctx, x, y, w, h, '#2e1f18');
+      px(ctx, x + 1, y + 1, w - 2, h - 2, '#593b29');
+      px(ctx, x + 1, y + 1, w - 2, 2, '#82593e');
+      // Iron storm bands
+      if (h > w) {
+        px(ctx, x, y + 4, w, 2, '#3a4659');
+        px(ctx, x, y + h - 6, w, 2, '#3a4659');
+        px(ctx, x + 2, y + 5, 1, 1, '#99adc9');
+        px(ctx, x + 2, y + h - 5, 1, 1, '#99adc9');
+      } else {
+        px(ctx, x + 4, y, 2, h, '#3a4659');
+        px(ctx, x + w - 6, y, 2, h, '#3a4659');
+        px(ctx, x + 5, y + 2, 1, 1, '#99adc9');
+        px(ctx, x + w - 5, y + 2, 1, 1, '#99adc9');
+      }
+      // Subtle amber warning reflectors on ends
+      px(ctx, x + 1, y + 1, 1, 1, '#ffbe55');
+      px(ctx, x + w - 2, y + h - 2, 1, 1, '#ffbe55');
+    }
+  }
+
+  /**
+   * Draws Level 4 perimeter Camp Defence Points (wooden barricades repairable with [E]!).
+   */
+  function drawDefencePoints(ctx, defencePoints, time, highlightId) {
+    if (!defencePoints || defencePoints.length === 0) return;
+    for (let i = 0; i < defencePoints.length; i++) {
+      const d = defencePoints[i];
+      const x = Math.floor(d.x * 0.5);
+      const y = Math.floor(d.y * 0.5);
+      const ratio = C.clamp(d.hp / d.maxHp, 0, 1);
+      const isHi = highlightId && d.id === highlightId;
+      const broken = ratio < 0.35;
+
+      // Ground pad
+      px(ctx, x - 8, y - 5, 16, 10, d.damageFlash > 0 ? '#6e232b' : '#1b2638');
+      if (isHi) {
+        ctx.strokeStyle = '#9cf5c4';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x - 9, y - 6, 18, 12);
+      }
+
+      // Timber stake barricade posts (fewer upright planks when damaged!)
+      const postColor = d.repairFlash > 0 ? '#9cf5c4' : (broken ? '#4f2f2b' : '#734b31');
+      px(ctx, x - 6, y - 4, 3, broken ? 5 : 8, '#382319');
+      px(ctx, x - 6, y - 4, 2, broken ? 4 : 7, postColor);
+
+      if (ratio >= 0.25) {
+        px(ctx, x - 1, y - 4, 3, 8, '#382319');
+        px(ctx, x - 1, y - 4, 2, 7, postColor);
+      }
+      px(ctx, x + 4, y - 4, 3, broken ? 4 : 8, '#382319');
+      px(ctx, x + 4, y - 4, 2, broken ? 3 : 7, postColor);
+
+      // Horizontal brace plank
+      if (ratio >= 0.45) {
+        px(ctx, x - 7, y - 1, 14, 2, d.repairFlash > 0 ? '#d8ffe8' : '#946644');
+      }
+
+      // Mini HP bar above barricade
+      px(ctx, x - 7, y - 8, 14, 2, 'rgba(5, 10, 22, 0.88)');
+      px(ctx, x - 7, y - 8, Math.round(14 * ratio), 2, ratio > 0.6 ? '#59d48c' : (ratio > 0.3 ? '#ffba42' : '#f0525c'));
+
+      // Flashing breach dot if critically damaged
+      if (broken && Math.sin(time * 10 + d.seed) > 0) {
+        px(ctx, x, y - 11, 2, 2, '#ff5c6a');
+      }
+    }
+  }
+
   NW.Resources = {
     ITEM_COLORS,
     isInteractResource,
     getCounts,
     drawGrassTufts,
     drawHazards,
+    drawMovingObstacles,
     drawMovingHazards,
+    drawDefencePoints,
     drawEmergencyLanterns,
     drawProps,
     drawCampfire,

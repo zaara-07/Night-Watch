@@ -54,6 +54,11 @@
     let nightStartInventory = { wood: 0, fuel: 0, repair: 0 };
     let nearbyResource = null;
     let nearbyLantern = null;
+    let nearbyDefence = null;
+    let rainDrops = [];
+    let rainSplashes = [];
+    let wind = { x: 0.35, targetX: 0.65, timer: 5.0 };
+    let lightning = { flash: 0, timer: 11.0 };
     let tutorial = { step: 1, aimed: false, banished: 0, collected: 0, usedAtCamp: false, spawnIndex: 0, nextSpawnTimer: 0 };
     let doubleWave = { index: 0, nextTimer: 0 };
     let tripleWave = { index: 0, nextTimer: 0 };
@@ -117,6 +122,18 @@
           alpha: (level && level.thickFog ? 0.14 : 0.04) + Math.random() * (level && level.thickFog ? 0.13 : 0.04),
           phase: Math.random() * Math.PI * 2
         });
+      }
+      rainDrops = [];
+      rainSplashes = [];
+      if (level && level.heavyRain) {
+        for (let i = 0; i < 95; i++) {
+          rainDrops.push({
+            x: Math.random() * PIX_W,
+            y: Math.random() * PIX_H,
+            len: 5 + Math.floor(Math.random() * 5),
+            speed: 170 + Math.random() * 90
+          });
+        }
       }
     }
 
@@ -200,6 +217,9 @@
       lastCampAlertTime = -10;
       nearbyResource = null;
       nearbyLantern = null;
+      nearbyDefence = null;
+      wind = { x: 0.35, targetX: 0.65, timer: 5.0 };
+      lightning = { flash: 0, timer: 11.0 };
       tutorial = { step: 1, aimed: false, banished: 0, collected: 0, usedAtCamp: false, spawnIndex: 0, nextSpawnTimer: 0 };
       doubleWave = { index: 0, nextTimer: 0 };
       tripleWave = { index: 0, nextTimer: 0 };
@@ -400,6 +420,25 @@
             { label: `Survive timer (${mm}:${ss})`, done: secsLeft <= 0 }
           ]
         });
+      } else if (mode === 'playing' && level.stormLevelMode) {
+        const secsLeft = Math.max(0, Math.ceil(level.survivalSeconds - elapsedNight));
+        const mm = Math.floor(secsLeft / 60);
+        const ss = String(secsLeft % 60).padStart(2, '0');
+        const activeDirs = enemies.filter((en) => !en.banished).map((en) => en.approach);
+        const dirText = activeDirs.length > 0 ? activeDirs.join(' + ') : 'Next wave soon';
+        const intactDef = (level.defencePoints || []).filter((d) => d.hp >= d.maxHp * 0.35).length;
+        const totDef = (level.defencePoints || []).length;
+        const windArrow = wind.x > 0.25 ? '→ EAST' : (wind.x < -0.25 ? '← WEST' : 'CALM');
+        ui.updateTutorial({
+          active: true,
+          kicker: 'LEVEL 4 · STORMBOUND WATCH',
+          text: `Heavy storm! Wind ${windArrow}. Repair barricades [E] & dodge rolling logs.`,
+          checks: [
+            { label: `Targets: ${dirText}`, done: activeDirs.length === 0 },
+            { label: `Defences intact: ${intactDef}/${totDef}`, done: intactDef === totDef },
+            { label: `Survive timer (${mm}:${ss})`, done: secsLeft <= 0 }
+          ]
+        });
       } else {
         ui.updateTutorial(null);
       }
@@ -475,15 +514,16 @@
         if (m.x > PIX_W + 10) m.x = -m.w - 10;
       }
 
-      // Roaring central campfire embers & rising smoke puffs (scaled by fuel!)
+      // Roaring central campfire embers & rising smoke puffs (whipped sideways by storm wind!)
       if (level.campfire && level.campfire.fuel > 0.5 && level.campfire.hp > 0) {
         const cf = level.campfire;
         const fuelRatio = C.clamp(cf.fuel / cf.maxFuel, 0, 1);
+        const windPushX = level.windEnabled ? wind.x * 55 : 0;
         if (Math.random() < dt * (5 + 12 * fuelRatio)) {
           particles.push({
             x: cf.x + (Math.random() - 0.5) * 18,
             y: cf.y - 6,
-            vx: (Math.random() - 0.5) * 26,
+            vx: windPushX + (Math.random() - 0.5) * 26,
             vy: -28 - Math.random() * 44,
             color: Math.random() > 0.45 ? '#ffc447' : '#ff7722',
             size: Math.random() > 0.65 ? 2 : 1,
@@ -495,12 +535,46 @@
           smoke.push({
             x: cf.x * 0.5 + (Math.random() - 0.5) * 5,
             y: cf.y * 0.5 - 9,
-            vx: 2 + Math.random() * 4,
+            vx: (level.windEnabled ? wind.x * 26 : 3) + Math.random() * 4,
             vy: -11 - Math.random() * 7,
             size: 3 + Math.floor(Math.random() * 2),
             age: 0,
             life: 1.5 + Math.random() * 1.1
           });
+        }
+      }
+
+      // Heavy diagonal rain streaks & pixel splash ripples (Level 4!)
+      if (level.heavyRain && rainDrops.length > 0) {
+        const rvx = (level.windEnabled ? wind.x : 0.35) * 115;
+        for (let i = 0; i < rainDrops.length; i++) {
+          const rd = rainDrops[i];
+          rd.x += rvx * dt;
+          rd.y += rd.speed * dt;
+          if (rd.y > PIX_H) {
+            if (rainSplashes.length < 28 && Math.random() < 0.32) {
+              rainSplashes.push({ x: rd.x, y: Math.random() * (PIX_H - 20) + 10, age: 0, life: 0.22 });
+            }
+            rd.y = -rd.len - Math.random() * 24;
+            rd.x = Math.random() * PIX_W;
+          }
+          if (rd.x < -10) rd.x += PIX_W + 20;
+          if (rd.x > PIX_W + 10) rd.x -= PIX_W + 20;
+        }
+        for (let i = rainSplashes.length - 1; i >= 0; i--) {
+          rainSplashes[i].age += dt;
+          if (rainSplashes[i].age >= rainSplashes[i].life) rainSplashes.splice(i, 1);
+        }
+      }
+
+      // Occasional distant storm lightning flash
+      if (level.heavyRain) {
+        if (lightning.flash > 0) lightning.flash = Math.max(0, lightning.flash - dt * 3.8);
+        lightning.timer -= dt;
+        if (lightning.timer <= 0 && mode === 'playing') {
+          lightning.flash = 0.42;
+          lightning.timer = 13 + Math.random() * 8;
+          ui.sound.play('thunder');
         }
       }
 
@@ -573,7 +647,8 @@
     function collectResourceNode(res) {
       if (!res || res.collected) return false;
       res.collected = true;
-      res.respawnTimer = res.type === 'wood' ? 28 : (res.type === 'fuel' ? 32 : 36);
+      const rScale = level && level.resourceRespawnScale ? level.resourceRespawnScale : 1.0;
+      res.respawnTimer = Math.round((res.type === 'wood' ? 28 : (res.type === 'fuel' ? 32 : 36)) * rScale);
       score += 35;
       tutorial.collected++;
 
@@ -690,6 +765,45 @@
       return true;
     }
 
+    function findNearbyDamagedDefence() {
+      if (!level || !level.defencePoints || !player) return null;
+      let best = null;
+      let bestDist = 52;
+      for (let i = 0; i < level.defencePoints.length; i++) {
+        const d = level.defencePoints[i];
+        if (d.hp >= d.maxHp - 2) continue;
+        const dist = C.dist(player.x, player.y, d.x, d.y);
+        if (dist <= bestDist) {
+          bestDist = dist;
+          best = d;
+        }
+      }
+      return best;
+    }
+
+    function repairDefencePoint(def) {
+      if (!def || def.hp >= def.maxHp - 1) return false;
+      let gain = 0;
+      if (inventory.repair > 0) {
+        inventory.repair--;
+        gain = 60;
+      } else if (inventory.wood > 0) {
+        inventory.wood--;
+        gain = 32;
+      } else {
+        addFloatingText(def.x, def.y - 18, 'NEED REPAIR / WOOD', '#9cf5c4');
+        return false;
+      }
+      def.hp = Math.min(def.maxHp, def.hp + gain);
+      def.repairFlash = 0.45;
+      score += 95;
+      addParticles(def.x, def.y, 16, '#8ff0b8', 30, 120, 0.25, 0.65);
+      addFloatingText(def.x, def.y - 18, `+${gain} REPAIRED`, '#b5f5cc');
+      ui.sound.play('repair');
+      syncHUD();
+      return true;
+    }
+
     function handleInteractKey() {
       if (mode !== 'playing' || !level || !player) return;
       // 1. Prioritize collecting nearby wood / fuel / repair supplies with E
@@ -698,13 +812,19 @@
         collectResourceNode(targetRes);
         return;
       }
-      // 2. Light nearby unlit Emergency Lantern with E (Level 3!)
+      // 2. Repair nearby damaged perimeter Camp Defence Point (Level 4!)
+      const targetDef = findNearbyDamagedDefence();
+      if (targetDef) {
+        repairDefencePoint(targetDef);
+        return;
+      }
+      // 3. Light nearby unlit Emergency Lantern with E (Levels 3–4!)
       const targetLantern = findNearbyEmergencyLantern();
       if (targetLantern) {
         igniteEmergencyLantern(targetLantern);
         return;
       }
-      // 3. Otherwise, if standing near the campfire, apply the most-needed supply!
+      // 4. Otherwise, if standing near the campfire, apply the most-needed supply!
       if (level.campfire && C.dist(player.x, player.y, level.campfire.x, level.campfire.y) <= 84) {
         const cf = level.campfire;
         if (cf.hp < cf.maxHp * 0.85 && inventory.repair > 0) {
@@ -846,9 +966,92 @@
       ui.sound.play('spot');
     }
 
+    function updateMovingObstacles(dt) {
+      if (!level || !level.movingObstacles) return;
+      for (let i = 0; i < level.movingObstacles.length; i++) {
+        const m = level.movingObstacles[i];
+        const target = m.points[m.targetIndex];
+        const dx = target.x - m.x;
+        const dy = target.y - m.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 4) {
+          m.targetIndex = (m.targetIndex + 1) % m.points.length;
+        } else {
+          m.x += (dx / d) * m.speed * dt;
+          m.y += (dy / d) * m.speed * dt;
+        }
+        const rect = { x: m.x - m.w * 0.5, y: m.y - m.h * 0.5, w: m.w, h: m.h };
+        // Solid physical collision for both watchman and raiding targets!
+        if (player) {
+          C.resolveCircleRect(player, rect);
+          player.x = C.clamp(player.x, player.radius + 2, C.WORLD_W - player.radius - 2);
+          player.y = C.clamp(player.y, player.radius + 2, C.WORLD_H - player.radius - 2);
+        }
+        for (let j = 0; j < enemies.length; j++) {
+          if (!enemies[j].banished) {
+            C.resolveCircleRect(enemies[j], rect);
+          }
+        }
+      }
+    }
+
+    function updateDefencePoints(dt) {
+      if (!level || !level.defencePoints) return;
+      for (let i = 0; i < level.defencePoints.length; i++) {
+        const dp = level.defencePoints[i];
+        if (dp.damageFlash > 0) dp.damageFlash = Math.max(0, dp.damageFlash - dt);
+        if (dp.repairFlash > 0) dp.repairFlash = Math.max(0, dp.repairFlash - dt);
+        if (dp.hitCooldown > 0) dp.hitCooldown = Math.max(0, dp.hitCooldown - dt);
+
+        // Storm wind slowly erodes exposed wooden barricades during heavy rain
+        if (level.heavyRain && dp.hp > 0) {
+          dp.hp = Math.max(0, dp.hp - (0.38 + Math.abs(wind.x) * 0.25) * dt);
+        }
+
+        // Raiding targets strike intact perimeter barricades before breaching campfire!
+        if (dp.hp > 0 && dp.hitCooldown <= 0) {
+          for (let j = 0; j < enemies.length; j++) {
+            const e = enemies[j];
+            if (e.banished || e.stunTimer > 0) continue;
+            if (C.dist(e.x, e.y, dp.x, dp.y) < 30 + e.radius) {
+              const dmg = e.type === 'warden' ? 20 : 14;
+              dp.hp = Math.max(0, dp.hp - dmg);
+              dp.damageFlash = 0.35;
+              dp.hitCooldown = 1.4;
+              const dx = e.x - dp.x;
+              const dy = e.y - dp.y;
+              const nd = Math.hypot(dx, dy) || 1;
+              e.vx = (dx / nd) * 145;
+              e.vy = (dy / nd) * 145;
+              addParticles(dp.x, dp.y, 10, '#d9ab7c', 25, 95, 0.2, 0.5);
+              addFloatingText(dp.x, dp.y - 16, `-${dmg} DEF`, '#ff9c82');
+              ui.sound.play('wood');
+              if (dp.hp <= 0) {
+                ui.showToast(`${dp.label} DEFENCE BREACHED — REPAIR [E]!`, 2400);
+              }
+              break;
+            }
+          }
+        }
+      }
+    }
+
     function updatePlaying(dt) {
       elapsedNight += dt;
+
+      // Dynamic storm wind gusts (Level 4!)
+      if (level.windEnabled) {
+        wind.timer -= dt;
+        if (wind.timer <= 0) {
+          wind.timer = 5.5 + Math.random() * 4.0;
+          wind.targetX = (Math.random() > 0.5 ? 1 : -1) * (0.45 + Math.random() * 0.55);
+        }
+        wind.x = C.lerp(wind.x, wind.targetX, C.clamp(dt * 1.1, 0, 1));
+      }
+
+      updateMovingObstacles(dt);
       updateMovingHazards(dt);
+      updateDefencePoints(dt);
 
       // Tick Emergency Lantern burn timers (Level 3!)
       if (level.emergencyLanterns) {
@@ -894,12 +1097,17 @@
         ui.showToast('STEP 2: GATHER & STOKE CAMP SUPPLIES [E]', 3200);
       }
 
-      // Central campfire fuel burn & flash timers (extra gentle during Tutorial Step 1!)
+      // Central campfire fuel burn & flash timers (extra gentle in Step 1; harsher in gusts / breached defences!)
       if (level.campfire) {
         const cf = level.campfire;
         if (cf.damageFlash > 0) cf.damageFlash = Math.max(0, cf.damageFlash - dt);
         if (cf.stokeFlash > 0) cf.stokeFlash = Math.max(0, cf.stokeFlash - dt);
-        const burn = level.tutorialMode && tutorial.step === 1 ? 0.22 : cf.burnRate;
+        let burn = level.tutorialMode && tutorial.step === 1 ? 0.22 : cf.burnRate;
+        if (level.windEnabled) {
+          const brokenCount = (level.defencePoints || []).filter((d) => d.hp < d.maxHp * 0.35).length;
+          burn *= (1 + Math.abs(wind.x) * 0.22);
+          burn += brokenCount * 0.22;
+        }
         cf.fuel = Math.max(0, cf.fuel - burn * dt);
         if (cf.fuel <= 0) {
           handleGameOver('The central campfire ran out of fuel.');
@@ -948,6 +1156,13 @@
       }
 
       player.update(dt, input, level.walls, inWarmSanctuary, speedMultiplier);
+
+      // Gentle sideways wind push on watchman during strong storm gusts
+      if (level.windEnabled && Math.abs(wind.x) > 0.25) {
+        player.x += wind.x * 22 * dt;
+        C.resolveCircleWalls(player, level.walls);
+        player.x = C.clamp(player.x, player.radius + 2, C.WORLD_W - player.radius - 2);
+      }
 
       // Subtle pixel boot dust puffs when moving
       if (player.moving) {
@@ -1107,6 +1322,8 @@
             doubleWave.nextTimer = 3.8;
           } else if (level.fogLevelMode && enemies.every((en) => en.banished)) {
             tripleWave.nextTimer = 3.4;
+          } else if (level.stormLevelMode && enemies.every((en) => en.banished)) {
+            tripleWave.nextTimer = 2.6;
           }
           addParticles(e.x, e.y, 22, '#ffe59c', 45, 165, 0.25, 0.72);
           addFloatingText(e.x, e.y - 16, `+${e.spec.scoreValue} BANISHED`, '#ffe89c');
@@ -1265,8 +1482,8 @@
         if (shakeTime === 0) shakeIntensity = 0;
       }
 
-      // Level 3 (The Fogbound Watch): spawn rotating 3-direction waves!
-      if (level.fogLevelMode && enemies.every((en) => en.banished)) {
+      // Levels 3 & 4: spawn rotating 3-direction waves!
+      if ((level.fogLevelMode || level.stormLevelMode) && enemies.every((en) => en.banished)) {
         if (tripleWave.nextTimer > 0) {
           tripleWave.nextTimer -= dt;
         } else {
@@ -1276,6 +1493,7 @@
 
       nearbyResource = findNearbyCollectible();
       nearbyLantern = findNearbyEmergencyLantern();
+      nearbyDefence = findNearbyDamagedDefence();
 
       updateAmbient(dt);
       syncHUD();
@@ -1309,9 +1527,10 @@
       // 1. Static pixel-art forest, trees, rocks, fences, dirt trails & sky stars
       pctx.drawImage(level.backdropCanvas, 0, 0);
 
-      // 2. Animated swaying pixel grass blades, static briars & dynamic moving hazards
+      // 2. Animated swaying pixel grass blades, static briars, moving logs & moving orb hazards
       NW.Resources.drawGrassTufts(pctx, level.grassTufts, totalTime);
       NW.Resources.drawHazards(pctx, level.hazards, totalTime);
+      NW.Resources.drawMovingObstacles(pctx, level.movingObstacles);
       NW.Resources.drawMovingHazards(pctx, level.movingHazards, totalTime);
 
       // 3. Timber Dawn Gate threshold
@@ -1321,8 +1540,9 @@
       NW.Resources.drawProps(pctx, level.props);
       NW.Resources.drawCampfire(pctx, level.campfire, totalTime);
 
-      // 5. Collectibles, Emergency Lanterns & trail braziers
+      // 5. Collectibles, Defence Points, Emergency Lanterns & trail braziers
       NW.Resources.drawResources(pctx, level.resources, totalTime, mode === 'playing' && nearbyResource ? nearbyResource.id : null);
+      NW.Resources.drawDefencePoints(pctx, level.defencePoints, totalTime, mode === 'playing' && nearbyDefence ? nearbyDefence.id : null);
       NW.Resources.drawEmergencyLanterns(pctx, level.emergencyLanterns, totalTime, mode === 'playing' && nearbyLantern ? nearbyLantern.id : null);
       NW.Resources.drawBraziers(pctx, level.braziers, totalTime, mode === 'playing' ? player : null);
 
@@ -1404,6 +1624,35 @@
         pctx.fillRect(Math.floor(p.x * 0.5), Math.floor(p.y * 0.5), p.size, p.size);
       }
       pctx.globalAlpha = 1;
+
+      // 13. Heavy diagonal pixel rain streaks & splash ripples (Level 4!)
+      if (level.heavyRain) {
+        const slant = Math.round((level.windEnabled ? wind.x : 0.35) * 4);
+        pctx.strokeStyle = 'rgba(155, 196, 245, 0.42)';
+        pctx.lineWidth = 1;
+        pctx.beginPath();
+        for (let i = 0; i < rainDrops.length; i++) {
+          const rd = rainDrops[i];
+          const rx = Math.floor(rd.x);
+          const ry = Math.floor(rd.y);
+          pctx.moveTo(rx, ry);
+          pctx.lineTo(rx + slant, ry + rd.len);
+        }
+        pctx.stroke();
+
+        pctx.fillStyle = 'rgba(195, 224, 255, 0.48)';
+        for (let i = 0; i < rainSplashes.length; i++) {
+          const sp = rainSplashes[i];
+          const spread = Math.ceil((sp.age / sp.life) * 3);
+          pctx.fillRect(Math.floor(sp.x - spread), Math.floor(sp.y), 1, 1);
+          pctx.fillRect(Math.floor(sp.x + spread), Math.floor(sp.y), 1, 1);
+        }
+
+        if (lightning.flash > 0.01) {
+          pctx.fillStyle = `rgba(186, 218, 255, ${(lightning.flash * 0.45).toFixed(3)})`;
+          pctx.fillRect(0, 0, PIX_W, PIX_H);
+        }
+      }
       pctx.restore();
 
       // Blit 480x280 pixel buffer onto 960x560 canvas with exact 2x nearest-neighbor scaling!
@@ -1496,6 +1745,9 @@
           const lbl = `[E] ${nearbyResource.type.toUpperCase()}`;
           const col = nearbyResource.type === 'repair' ? '#8ff0b8' : (nearbyResource.type === 'wood' ? '#f0caa0' : '#ffe294');
           drawPrompt(nearbyResource.x, nearbyResource.y - 20, lbl, col);
+        } else if (nearbyDefence) {
+          const lbl = inventory.repair > 0 ? '[E] REPAIR DEFENCE (1 KIT)' : (inventory.wood > 0 ? '[E] PATCH DEFENCE (1 WOOD)' : '[E] NEED REPAIR/WOOD');
+          drawPrompt(nearbyDefence.x, nearbyDefence.y - 24, lbl, '#8ff0b8');
         } else if (nearbyLantern) {
           const costLbl = inventory.fuel > 0 ? '[E] LIGHT LANTERN (1 FUEL)' : '[E] LIGHT LANTERN';
           drawPrompt(nearbyLantern.x, nearbyLantern.y - 24, costLbl, '#ffe294');
@@ -1656,6 +1908,10 @@
       tutorialStep: level && level.tutorialMode ? tutorial.step : 0,
       doubleTroubleWave: level && level.doubleTroubleMode ? doubleWave.index + 1 : 0,
       fogLevelWave: level && level.fogLevelMode ? tripleWave.index + 1 : 0,
+      stormLevelMode: level ? Boolean(level.stormLevelMode) : false,
+      heavyRain: level ? Boolean(level.heavyRain) : false,
+      windX: Number(wind.x.toFixed(2)),
+      defencePoints: level && level.defencePoints ? level.defencePoints.map((d) => ({ label: d.label, hp: Math.round(d.hp) })) : [],
       thickFog: level ? Boolean(level.thickFog) : false,
       emergencyLanternsLit: level && level.emergencyLanterns ? level.emergencyLanterns.filter((l) => l.lit).length : 0,
       movingHazards: level && level.movingHazards ? level.movingHazards.map((m) => ({ x: Math.round(m.x), y: Math.round(m.y) })) : [],

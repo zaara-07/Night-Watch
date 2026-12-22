@@ -372,6 +372,195 @@
         { type: 'briar', col: 10.2, row: 10.5, radius: 18 },
         { type: 'briar', col: 13.0, row: 2.5, radius: 18 }
       ]
+    },
+    {
+      name: 'The Stormbound Watch',
+      nightNumber: 4,
+      parSeconds: 115,
+      survivalSeconds: 115,
+      stormLevelMode: true,
+      heavyRain: true,
+      windEnabled: true,
+      unstableFire: true,
+      thickFog: true,
+      visibilityScale: 0.80,
+      flashlightHalfCone: 0.38,
+      campBurnRate: 1.72,
+      resourceRespawnScale: 1.45,
+      maxActiveTargets: 3,
+      map: [
+        'TTTTTTTTTTT,,TTTTTTTTTTT', // 0
+        'T..........,,..........T', // 1
+        'T..R...,,..,,..,,...R..T', // 2
+        'T..,,,T..,,,,..T,,,..T.T', // 3
+        'T..,,,..,.,,,,,.,..,R..T', // 4
+        'T..,,,..,.,,,,,.,...,,,T', // 5
+        'T..,,,,,.,,,,,,.,,,,,,.T', // 6
+        'T..,,,,,.,,,,,,.,,,,,,.T', // 7
+        'T..,,,..,.,,,,,.,...,,,T', // 8
+        'T..,,,..,.,,,,,.,..,R..T', // 9
+        'T..,,,T..,,,,..T,,,..T.T', // 10
+        'T..R...,,..,,..,,...R..T', // 11
+        'T..........,,..........T', // 12
+        'TTTTTTTTTTTTTTTTTTTTTTTT'  // 13
+      ],
+      playerSpawn: { col: 11.5, row: 8.2, aimAngle: -Math.PI * 0.5 },
+      gate: { col: 11, row: 1, wTiles: 2, hTiles: 0.7 },
+      campfire: { col: 11.5, row: 6.5 },
+      props: [
+        { type: 'tent', col: 9.8, row: 5.5 },
+        { type: 'woodpile', col: 13.3, row: 5.5 },
+        { type: 'benchH', col: 11.5, row: 7.45 },
+        { type: 'benchV', col: 10.45, row: 6.5 },
+        { type: 'crate', col: 13.1, row: 7.4 }
+      ],
+      defencePoints: [
+        { id: 'def_n', label: 'N', col: 11.5, row: 4.1 },
+        { id: 'def_s', label: 'S', col: 11.5, row: 9.1 },
+        { id: 'def_w', label: 'W', col: 8.2,  row: 6.5 },
+        { id: 'def_e', label: 'E', col: 14.8, row: 6.5 }
+      ],
+      emergencyLanterns: [
+        { col: 7.6, row: 4.6 },
+        { col: 15.4, row: 4.6 },
+        { col: 7.6, row: 8.4 },
+        { col: 15.4, row: 8.4 }
+      ],
+      braziers: [
+        { col: 2.0, row: 3.5 },
+        { col: 20.5, row: 2.0 },
+        { col: 2.0, row: 9.5 },
+        { col: 20.5, row: 11.2 }
+      ],
+      resources: [
+        // Challenging perimeter placement past moving logs & storm orbs!
+        { type: 'wood', col: 1.8, row: 5.5 },
+        { type: 'wood', col: 21.2, row: 6.5 },
+        { type: 'wood', col: 13.5, row: 1.8 },
+        { type: 'fuel', col: 1.8, row: 7.8 },
+        { type: 'fuel', col: 19.2, row: 6.5 },
+        { type: 'fuel', col: 9.5, row: 1.8 },
+        { type: 'fuel', col: 11.5, row: 11.6 },
+        { type: 'repair', col: 4.8, row: 1.8 },
+        { type: 'repair', col: 18.2, row: 11.6 },
+        { type: 'repair', col: 4.8, row: 11.6 },
+        { type: 'flare', col: 6.5, row: 6.5 },
+        { type: 'flare', col: 16.5, row: 6.5 },
+        { type: 'elixir', col: 11.5, row: 2.2 }
+      ],
+      enemies: [
+        {
+          type: 'stalker',
+          approach: 'W',
+          initialDelay: 1.8,
+          speedScale: 1.12,
+          waypoints: [
+            { col: 3.5, row: 6.5 }, { col: 5.5, row: 6.5 }
+          ]
+        },
+        {
+          type: 'stalker',
+          approach: 'E',
+          initialDelay: 2.2,
+          speedScale: 1.12,
+          waypoints: [
+            { col: 19.5, row: 6.5 }, { col: 17.5, row: 6.5 }
+          ]
+        },
+        {
+          type: 'warden',
+          approach: 'N',
+          initialDelay: 2.8,
+          speedScale: 1.1,
+          waypoints: [
+            { col: 11.5, row: 1.9 }, { col: 11.5, row: 3.2 }
+          ]
+        }
+      ],
+      tripleWaves: [
+        {
+          label: 'W, E & N',
+          targets: [
+            { type: 'stalker', approach: 'W', col: 3.5, row: 6.5, speedScale: 1.14 },
+            { type: 'wisp',    approach: 'E', col: 19.5, row: 6.5, speedScale: 1.14 },
+            { type: 'warden',  approach: 'N', col: 11.5, row: 1.9, speedScale: 1.12 }
+          ]
+        },
+        {
+          label: 'S, W & E',
+          targets: [
+            { type: 'warden',  approach: 'S', col: 11.5, row: 11.4, speedScale: 1.14 },
+            { type: 'stalker', approach: 'W', col: 3.5, row: 6.5, speedScale: 1.16 },
+            { type: 'wisp',    approach: 'E', col: 19.5, row: 6.5, speedScale: 1.16 }
+          ]
+        },
+        {
+          label: 'NW, NE & S',
+          targets: [
+            { type: 'stalker', approach: 'NW', col: 5.0, row: 1.9, speedScale: 1.16 },
+            { type: 'wisp',    approach: 'NE', col: 18.0, row: 1.9, speedScale: 1.18 },
+            { type: 'warden',  approach: 'S',  col: 11.5, row: 11.4, speedScale: 1.14 }
+          ]
+        },
+        {
+          label: 'N, SW & SE',
+          targets: [
+            { type: 'warden',  approach: 'N',  col: 11.5, row: 1.9, speedScale: 1.16 },
+            { type: 'stalker', approach: 'SW', col: 5.0, row: 11.4, speedScale: 1.16 },
+            { type: 'wisp',    approach: 'SE', col: 18.0, row: 11.4, speedScale: 1.18 }
+          ]
+        }
+      ],
+      movingObstacles: [
+        {
+          // Rolling storm log across West approach
+          w: 22, h: 48, speed: 68,
+          points: [
+            { col: 5.2, row: 4.8 },
+            { col: 5.2, row: 8.4 }
+          ]
+        },
+        {
+          // Rolling storm log across East approach
+          w: 22, h: 48, speed: 72,
+          points: [
+            { col: 17.6, row: 8.4 },
+            { col: 17.6, row: 4.8 }
+          ]
+        },
+        {
+          // Sweeping barrier log across North clearing path
+          w: 52, h: 20, speed: 64,
+          points: [
+            { col: 9.2, row: 2.8 },
+            { col: 13.8, row: 2.8 }
+          ]
+        }
+      ],
+      movingHazards: [
+        {
+          type: 'orb',
+          radius: 13,
+          speed: 94,
+          points: [
+            { col: 3.6, row: 5.0 },
+            { col: 3.6, row: 8.4 }
+          ]
+        },
+        {
+          type: 'orb',
+          radius: 13,
+          speed: 96,
+          points: [
+            { col: 19.4, row: 8.0 },
+            { col: 19.4, row: 5.2 }
+          ]
+        }
+      ],
+      hazards: [
+        { type: 'briar', col: 6.8, row: 11.2, radius: 18 },
+        { type: 'briar', col: 16.2, row: 1.9, radius: 18 }
+      ]
     }
   ];
 
@@ -839,6 +1028,36 @@
       }))
     }));
 
+    const defencePoints = (def.defencePoints || []).map((d, i) => ({
+      id: d.id || `def_${nightIndex}_${i}`,
+      label: d.label || 'N',
+      x: d.col * TS + TS * 0.5,
+      y: d.row * TS + TS * 0.5,
+      maxHp: 100,
+      hp: 100,
+      damageFlash: 0,
+      repairFlash: 0,
+      hitCooldown: 0,
+      seed: i * 1.7 + 0.3
+    }));
+
+    const movingObstacles = (def.movingObstacles || []).map((mo, i) => {
+      const pts = mo.points.map((pt) => ({
+        x: pt.col * TS + TS * 0.5,
+        y: pt.row * TS + TS * 0.5
+      }));
+      return {
+        x: pts[0].x,
+        y: pts[0].y,
+        w: mo.w || 24,
+        h: mo.h || 44,
+        speed: mo.speed || 68,
+        points: pts,
+        targetIndex: 1 % pts.length,
+        seed: i * 1.5
+      };
+    });
+
     const backdropCanvas = buildBackdropCanvas(grid, def.gate, def.campfire);
     const grassTufts = buildGrassTufts(grid);
 
@@ -851,14 +1070,21 @@
       tutorialMode: cycle === 0 && Boolean(def.tutorialMode),
       doubleTroubleMode: cycle === 0 && Boolean(def.doubleTroubleMode),
       fogLevelMode: cycle === 0 && Boolean(def.fogLevelMode),
+      stormLevelMode: cycle === 0 && Boolean(def.stormLevelMode),
+      heavyRain: Boolean(def.heavyRain),
+      windEnabled: Boolean(def.windEnabled),
+      unstableFire: Boolean(def.unstableFire),
       thickFog: Boolean(def.thickFog),
       visibilityScale: def.visibilityScale || 1.0,
       flashlightHalfCone: def.flashlightHalfCone || 0.56,
+      resourceRespawnScale: def.resourceRespawnScale || 1.0,
       maxActiveTargets: def.maxActiveTargets || 0,
       tutorialSpawns,
       wavePairs,
       tripleWaves,
       emergencyLanterns,
+      defencePoints,
+      movingObstacles,
       movingHazards,
       cycle,
       grid,
