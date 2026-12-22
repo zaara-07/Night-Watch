@@ -72,25 +72,44 @@
       enemies: [
         {
           type: 'stalker',
+          approach: 'NW',
+          initialDelay: 3.5,
           waypoints: [
-            { col: 6, row: 2.3 }, { col: 9.2, row: 2.3 },
-            { col: 7.5, row: 5.2 }, { col: 5.2, row: 6.5 }
+            { col: 5.5, row: 2.3 }, { col: 8.8, row: 2.3 },
+            { col: 7.5, row: 4.8 }, { col: 5.5, row: 6.2 }
           ]
         },
         {
           type: 'stalker',
+          approach: 'E',
+          initialDelay: 7.0,
           waypoints: [
-            { col: 17.2, row: 6.5 }, { col: 20.8, row: 6.5 },
-            { col: 20.8, row: 10.8 }, { col: 17.2, row: 10.8 }
+            { col: 20.8, row: 6.5 }, { col: 17.6, row: 6.5 },
+            { col: 17.6, row: 9.8 }, { col: 20.8, row: 9.8 }
           ]
         },
         {
           type: 'wisp',
+          approach: 'S',
+          initialDelay: 10.0,
           waypoints: [
-            { col: 15.2, row: 3.4 }, { col: 15.8, row: 8.8 },
-            { col: 11.5, row: 11.2 }, { col: 7.5, row: 8.8 }
+            { col: 11.5, row: 11.5 }, { col: 14.5, row: 10.5 },
+            { col: 11.5, row: 9.8 }, { col: 8.5, row: 10.8 }
+          ]
+        },
+        {
+          type: 'wisp',
+          approach: 'W',
+          initialDelay: 13.0,
+          waypoints: [
+            { col: 2.2, row: 4.2 }, { col: 5.2, row: 4.2 },
+            { col: 5.2, row: 8.8 }, { col: 2.2, row: 8.8 }
           ]
         }
+      ],
+      hazards: [
+        { type: 'briar', col: 5.5, row: 8.5, radius: 18 },
+        { type: 'briar', col: 17.2, row: 4.2, radius: 18 }
       ]
     },
     {
@@ -147,6 +166,8 @@
       enemies: [
         {
           type: 'stalker',
+          approach: 'W',
+          initialDelay: 3.5,
           waypoints: [
             { col: 5.2, row: 2.0 }, { col: 5.2, row: 11.0 },
             { col: 1.8, row: 11.0 }, { col: 1.8, row: 2.0 }
@@ -154,6 +175,8 @@
         },
         {
           type: 'stalker',
+          approach: 'E',
+          initialDelay: 6.5,
           waypoints: [
             { col: 17.8, row: 2.0 }, { col: 21.2, row: 2.0 },
             { col: 21.2, row: 11.0 }, { col: 17.8, row: 11.0 }
@@ -161,6 +184,8 @@
         },
         {
           type: 'wisp',
+          approach: 'N',
+          initialDelay: 9.0,
           waypoints: [
             { col: 8.5, row: 2.2 }, { col: 14.5, row: 2.2 },
             { col: 14.5, row: 10.8 }, { col: 8.5, row: 10.8 }
@@ -168,11 +193,18 @@
         },
         {
           type: 'warden',
+          approach: 'S',
+          initialDelay: 12.0,
           waypoints: [
             { col: 16.5, row: 5.5 }, { col: 16.5, row: 7.8 },
             { col: 11.5, row: 10.8 }, { col: 6.8, row: 7.8 }
           ]
         }
+      ],
+      hazards: [
+        { type: 'briar', col: 6.5, row: 6.5, radius: 18 },
+        { type: 'briar', col: 17.5, row: 1.8, radius: 18 },
+        { type: 'briar', col: 13.5, row: 11.2, radius: 18 }
       ]
     },
     {
@@ -231,6 +263,8 @@
       enemies: [
         {
           type: 'stalker',
+          approach: 'NW',
+          initialDelay: 3.5,
           waypoints: [
             { col: 4.2, row: 1.8 }, { col: 10.0, row: 1.8 },
             { col: 10.0, row: 4.3 }, { col: 4.2, row: 5.8 }
@@ -238,6 +272,8 @@
         },
         {
           type: 'stalker',
+          approach: 'SE',
+          initialDelay: 6.5,
           waypoints: [
             { col: 19.0, row: 1.8 }, { col: 19.0, row: 11.2 },
             { col: 13.0, row: 11.2 }, { col: 13.0, row: 8.8 }
@@ -245,6 +281,8 @@
         },
         {
           type: 'wisp',
+          approach: 'N',
+          initialDelay: 9.0,
           waypoints: [
             { col: 7.8, row: 4.3 }, { col: 15.2, row: 4.3 },
             { col: 15.2, row: 8.8 }, { col: 7.8, row: 8.8 }
@@ -252,6 +290,8 @@
         },
         {
           type: 'wisp',
+          approach: 'W',
+          initialDelay: 11.5,
           waypoints: [
             { col: 1.8, row: 4.8 }, { col: 4.5, row: 4.8 },
             { col: 4.5, row: 8.2 }, { col: 1.8, row: 8.2 }
@@ -259,11 +299,18 @@
         },
         {
           type: 'warden',
+          approach: 'S',
+          initialDelay: 14.0,
           waypoints: [
             { col: 11.5, row: 4.2 }, { col: 16.2, row: 6.5 },
             { col: 11.5, row: 9.0 }, { col: 6.8, row: 6.5 }
           ]
         }
+      ],
+      hazards: [
+        { type: 'briar', col: 5.0, row: 6.5, radius: 18 },
+        { type: 'briar', col: 18.0, row: 6.5, radius: 18 },
+        { type: 'briar', col: 10.2, row: 10.5, radius: 18 }
       ]
     }
   ];
@@ -655,12 +702,22 @@
 
     const enemies = def.enemies.map((e, i) => ({
       type: e.type,
-      speedScale: 1 + cycle * 0.12,
+      approach: e.approach || 'N',
+      initialDelay: e.initialDelay !== undefined ? e.initialDelay : 4 + i * 2.5,
+      speedScale: 1 + cycle * 0.1,
       waypoints: e.waypoints.map((wp) => ({
         x: wp.col * TS + TS * 0.5,
         y: wp.row * TS + TS * 0.5
       })),
       seed: i * 1.9 + 0.3
+    }));
+
+    const hazards = (def.hazards || []).map((h, i) => ({
+      type: h.type || 'briar',
+      x: h.col * TS + TS * 0.5,
+      y: h.row * TS + TS * 0.5,
+      radius: h.radius || 18,
+      seed: i * 2.1 + 0.4
     }));
 
     const backdropCanvas = buildBackdropCanvas(grid, def.gate, def.campfire);
@@ -682,6 +739,7 @@
       braziers,
       resources,
       enemies,
+      hazards,
       grassTufts,
       backdropCanvas
     };

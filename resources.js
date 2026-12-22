@@ -415,11 +415,39 @@
     }
   }
 
+  /**
+   * Draws static pixel-art Shadow Briar forest hazard patches (slow movement slightly if stepped on).
+   */
+  function drawHazards(ctx, hazards, time) {
+    if (!hazards) return;
+    for (let i = 0; i < hazards.length; i++) {
+      const h = hazards[i];
+      const x = Math.floor(h.x * 0.5);
+      const y = Math.floor(h.y * 0.5);
+      const r = Math.floor(h.radius * 0.5);
+      const pulse = Math.sin(time * 3.2 + h.seed) > 0.2;
+
+      // Dark-violet bramble bed
+      px(ctx, x - r, y - r + 2, r * 2, r * 2 - 4, 'rgba(38, 22, 54, 0.72)');
+      px(ctx, x - r + 2, y - r, r * 2 - 4, r * 2, 'rgba(38, 22, 54, 0.72)');
+      // Tangled thorny pixel vines
+      px(ctx, x - r + 2, y - 3, r * 2 - 4, 2, '#2d1c42');
+      px(ctx, x - r + 1, y + 2, r * 2 - 2, 2, '#2d1c42');
+      px(ctx, x - 3, y - r + 2, 2, r * 2 - 4, '#3d2457');
+      px(ctx, x + 2, y - r + 1, 2, r * 2 - 2, '#3d2457');
+      // Subtle warning spore dots
+      px(ctx, x - 4, y - 2, 1, 1, pulse ? '#c77dff' : '#6c4294');
+      px(ctx, x + 3, y + 3, 1, 1, pulse ? '#c77dff' : '#6c4294');
+      px(ctx, x + 1, y - 4, 1, 1, pulse ? '#ff8fb8' : '#7a3f66');
+    }
+  }
+
   NW.Resources = {
     ITEM_COLORS,
     isInteractResource,
     getCounts,
     drawGrassTufts,
+    drawHazards,
     drawProps,
     drawCampfire,
     drawBraziers,

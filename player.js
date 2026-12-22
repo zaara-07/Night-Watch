@@ -90,7 +90,7 @@
         return Math.abs(C.angleDiff(this.aimAngle, incoming)) <= 1.4;
       },
 
-      update(dt, input, walls, inWarmSanctuary) {
+      update(dt, input, walls, inWarmSanctuary, speedMultiplier) {
         this.animTime += dt;
         if (this.defendFlash > 0) this.defendFlash = Math.max(0, this.defendFlash - dt);
 
@@ -107,10 +107,12 @@
         this.defending = Boolean(input.defend);
         this.sprinting = this.moving && input.sprint && !this.defending && this.oil > 2;
 
-        // Smooth acceleration & crisp damping
+        // Smooth acceleration & crisp damping (modulated gently by hazard patches)
+        const slowFactor = speedMultiplier !== undefined ? speedMultiplier : 1.0;
         let targetSpeed = this.baseSpeed;
         if (this.defending) targetSpeed = this.defendSpeed;
         else if (this.sprinting) targetSpeed = this.sprintSpeed;
+        targetSpeed *= slowFactor;
 
         if (this.moving) {
           ix /= len;

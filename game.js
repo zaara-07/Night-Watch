@@ -656,7 +656,31 @@
         }
       }
 
-      player.update(dt, input, level.walls, inWarmSanctuary);
+      // Gentle Shadow Briar ground hazard slowdown (no harsh instant damage — beginner-friendly!)
+      let speedMultiplier = 1.0;
+      if (level.hazards) {
+        for (let i = 0; i < level.hazards.length; i++) {
+          const h = level.hazards[i];
+          if (C.dist(player.x, player.y, h.x, h.y) <= h.radius + player.radius * 0.6) {
+            speedMultiplier = 0.62;
+            if (player.moving && Math.random() < dt * 8) {
+              particles.push({
+                x: player.x + (Math.random() - 0.5) * 10,
+                y: player.y + 8,
+                vx: (Math.random() - 0.5) * 18,
+                vy: -8 - Math.random() * 12,
+                color: '#c77dff',
+                size: 1,
+                age: 0,
+                life: 0.35
+              });
+            }
+            break;
+          }
+        }
+      }
+
+      player.update(dt, input, level.walls, inWarmSanctuary, speedMultiplier);
 
       // Subtle pixel boot dust puffs when moving
       if (player.moving) {
@@ -980,8 +1004,9 @@
       // 1. Static pixel-art forest, trees, rocks, fences, dirt trails & sky stars
       pctx.drawImage(level.backdropCanvas, 0, 0);
 
-      // 2. Animated swaying pixel grass blades
+      // 2. Animated swaying pixel grass blades & static Shadow Briar hazards
       NW.Resources.drawGrassTufts(pctx, level.grassTufts, totalTime);
+      NW.Resources.drawHazards(pctx, level.hazards, totalTime);
 
       // 3. Timber Dawn Gate threshold
       NW.Resources.drawGate(pctx, level.gate, totalTime);
@@ -1269,6 +1294,7 @@
       } : null,
       enemies: enemies.map((e) => ({
         type: e.type,
+        approach: e.approach,
         x: Math.round(e.x),
         y: Math.round(e.y),
         hp: Number(e.hp.toFixed(2)),

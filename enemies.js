@@ -3,43 +3,44 @@
 
   const C = NW.Collision;
 
+  // Beginner-friendly speeds, HP, and damage tuned per shadow creature type!
   const SPECS = {
     stalker: {
       radius: 11.5,
-      maxHp: 1.0, // ~1.0s of flashlight beam to banish
-      patrolSpeed: 64,
-      chaseSpeed: 98,
-      raidSpeed: 58,
-      fleeSpeed: 126,
-      aggroRange: 165,
-      campDamage: 14,
-      fuelDrain: 4,
+      maxHp: 0.85,      // ~0.8s of flashlight beam to banish
+      patrolSpeed: 46,
+      chaseSpeed: 68,   // medium speed
+      raidSpeed: 42,
+      fleeSpeed: 118,
+      aggroRange: 145,
+      campDamage: 10,
+      fuelDrain: 3,
       scoreValue: 120,
       eyeColor: '#ff5263'
     },
     wisp: {
       radius: 9.5,
-      maxHp: 0.75, // fast to scatter with flashlight!
-      patrolSpeed: 76,
-      chaseSpeed: 96,
-      raidSpeed: 68,
-      fleeSpeed: 138,
-      aggroRange: 195,
-      campDamage: 8,
-      fuelDrain: 10, // wisps love siphoning fire fuel!
+      maxHp: 0.6,       // fragile & fast-drifting; scatters quickly in light!
+      patrolSpeed: 58,
+      chaseSpeed: 74,
+      raidSpeed: 54,
+      fleeSpeed: 132,
+      aggroRange: 170,
+      campDamage: 6,
+      fuelDrain: 7,
       scoreValue: 100,
       eyeColor: '#c98aff'
     },
     warden: {
       radius: 14.5,
-      maxHp: 2.2, // tough armored forest spirit
-      patrolSpeed: 52,
-      chaseSpeed: 76,
-      raidSpeed: 46,
-      fleeSpeed: 62,
-      aggroRange: 155,
-      campDamage: 22,
-      fuelDrain: 6,
+      maxHp: 1.8,       // slow heavy shadow slowed further by flashlight
+      patrolSpeed: 36,
+      chaseSpeed: 52,
+      raidSpeed: 32,
+      fleeSpeed: 54,
+      aggroRange: 135,
+      campDamage: 14,
+      fuelDrain: 4,
       scoreValue: 220,
       eyeColor: '#ff9642'
     }
@@ -55,6 +56,7 @@
     const start = def.waypoints[0];
     return {
       type: def.type,
+      approach: def.approach || 'N',
       x: start.x,
       y: start.y,
       spawnX: start.x,
@@ -69,7 +71,7 @@
       hp: spec.maxHp,
       state: 'patrol', // patrol | raid | chase | flee | stunned
       stateTimer: 0,
-      raidTimer: 4.5 + (def.seed || 0) * 1.8, // brief patrol before raiding central camp
+      raidTimer: def.initialDelay !== undefined ? def.initialDelay : (4.5 + (def.seed || 0) * 1.8),
       campAttackCooldown: 0,
       burnFlash: 0,
       revealFlash: 0,
@@ -182,7 +184,7 @@
           this.burnFlash = 0.14;
           if (this.hp <= 0) {
             this.banished = true;
-            this.respawnTimer = this.type === 'warden' ? 14 : 9.5;
+            this.respawnTimer = this.type === 'warden' ? 16 : 11.5;
             return {
               oilDrain: 0,
               hitPlayer: false,
@@ -382,7 +384,20 @@
       },
 
       drawEyes(ctx, time) {
-        if (this.banished) return;
+        if (this.banished) {
+          // Subtle forest-edge warning ring right before target re-emerges!
+          if (this.respawnTimer > 0 && this.respawnTimer < 1.8) {
+            const sx = Math.floor(this.spawnX * 0.5);
+            const sy = Math.floor(this.spawnY * 0.5);
+            const pulse = Math.sin(time * 12) > 0;
+            ctx.strokeStyle = pulse ? 'rgba(255, 110, 120, 0.72)' : 'rgba(255, 170, 90, 0.35)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 6 + (pulse ? 2 : 0), 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          return;
+        }
         const x = Math.floor(this.x * 0.5);
         const y = Math.floor(this.y * 0.5);
         const lookX = Math.round(Math.cos(this.facing) * 1.4);
