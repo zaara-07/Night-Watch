@@ -1364,17 +1364,21 @@
         player.x = C.clamp(player.x, player.radius + 2, C.WORLD_W - player.radius - 2);
       }
 
-      // Subtle pixel boot dust puffs when moving
+      // Subtle pixel boot dust puffs + surface-aware footstep foley!
       if (player.moving) {
         footstepTimer += dt * (player.sprinting ? 1.8 : 1.0);
-        if (footstepTimer > 0.22) {
+        if (footstepTimer > 0.24) {
           footstepTimer = 0;
+          const col = C.clamp(Math.floor(player.x / C.TILE_SIZE), 0, C.COLS - 1);
+          const row = C.clamp(Math.floor(player.y / C.TILE_SIZE), 0, C.ROWS - 1);
+          const onDirt = level.grid[row] && level.grid[row][col] === ',';
+          ui.sound.playFootstep(onDirt, player.sprinting);
           particles.push({
             x: player.x + (Math.random() - 0.5) * 6,
             y: player.y + 8,
             vx: (Math.random() - 0.5) * 14,
             vy: -4 - Math.random() * 8,
-            color: '#5b6f8a',
+            color: onDirt ? '#7a6350' : '#5b6f8a',
             size: 1,
             age: 0,
             life: 0.35
@@ -2023,6 +2027,19 @@
       }
 
       render();
+
+      // Update continuous campfire, forest wind/crickets, and rain ambience!
+      const cf = level && level.campfire ? level.campfire : null;
+      const fireRatio = cf ? C.clamp(cf.fuel / cf.maxFuel, 0, 1) : 0;
+      const fireProx = cf && player ? C.clamp(1 - C.dist(player.x, player.y, cf.x, cf.y) / 420, 0.25, 1) : 0.6;
+      ui.sound.updateAmbience(dt, {
+        active: mode === 'playing',
+        fireRatio,
+        fireProximity: fireProx,
+        raining: Boolean(level && level.heavyRain),
+        wind: level && level.windEnabled ? wind.x : 0.18
+      });
+
       requestAnimationFrame(tick);
     }
 

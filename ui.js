@@ -1,17 +1,112 @@
 (function (NW) {
   'use strict';
 
+  const MUTE_KEY = 'nightwatch_muted_v1';
+
+  function loadMutedPref() {
+    try {
+      return localStorage.getItem(MUTE_KEY) === '1';
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function saveMutedPref(m) {
+    try {
+      localStorage.setItem(MUTE_KEY, m ? '1' : '0');
+    } catch (_e) {
+      // Ignore storage errors.
+    }
+  }
+
   function createSoundEngine() {
     let ctx = null;
-    let muted = false;
+    let masterGain = null;
+    let muted = loadMutedPref();
+    let ambienceInit = false;
+    let fireGain = null;
+    let forestGain = null;
+    let rainGain = null;
+    let windFilter = null;
+    let crackleTimer = 0;
+    let cricketTimer = 2.0;
+
+    function createNoiseBuffer(ac, seconds, mode) {
+      const len = Math.max(1, Math.floor(ac.sampleRate * seconds));
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        if (mode === 'brown') {
+          data[i] = (lastOut + 0.04 * white) / 1.04;
+          lastOut = data[i];
+          data[i] *= 2.8;
+        } else {
+          data[i] = white;
+        }
+      }
+      return buf;
+    }
+
+    function initAmbience(ac) {
+      if (ambienceInit || !ac || !masterGain) return;
+      ambienceInit = true;
+
+      // 1. Campfire warm low rumble loop
+      const fireSrc = ac.createBufferSource();
+      fireSrc.buffer = createNoiseBuffer(ac, 3, 'brown');
+      fireSrc.loop = true;
+      const fireFilter = ac.createBiquadFilter();
+      fireFilter.type = 'lowpass';
+      fireFilter.frequency.value = 190;
+      fireGain = ac.createGain();
+      fireGain.gain.value = 0.0001;
+      fireSrc.connect(fireFilter);
+      fireFilter.connect(fireGain);
+      fireGain.connect(masterGain);
+      fireSrc.start();
+
+      // 2. Night forest breeze loop
+      const forestSrc = ac.createBufferSource();
+      forestSrc.buffer = createNoiseBuffer(ac, 4, 'brown');
+      forestSrc.loop = true;
+      windFilter = ac.createBiquadFilter();
+      windFilter.type = 'bandpass';
+      windFilter.frequency.value = 390;
+      windFilter.Q.value = 0.9;
+      forestGain = ac.createGain();
+      forestGain.gain.value = 0.0001;
+      forestSrc.connect(windFilter);
+      windFilter.connect(forestGain);
+      forestGain.connect(masterGain);
+      forestSrc.start();
+
+      // 3. Heavy rain hiss loop (fades in smoothly during stormy nights!)
+      const rainSrc = ac.createBufferSource();
+      rainSrc.buffer = createNoiseBuffer(ac, 2.5, 'white');
+      rainSrc.loop = true;
+      const rainFilter = ac.createBiquadFilter();
+      rainFilter.type = 'bandpass';
+      rainFilter.frequency.value = 1450;
+      rainFilter.Q.value = 0.45;
+      rainGain = ac.createGain();
+      rainGain.gain.value = 0.0001;
+      rainSrc.connect(rainFilter);
+      rainFilter.connect(rainGain);
+      rainGain.connect(masterGain);
+      rainSrc.start();
+    }
 
     function ensureContext() {
-      if (muted) return null;
       if (!ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
         try {
           ctx = new AudioCtx();
+          masterGain = ctx.createGain();
+          masterGain.gain.value = muted ? 0.0001 : 0.9;
+          masterGain.connect(ctx.destination);
         } catch (_e) {
           return null;
         }
@@ -19,7 +114,12 @@
       if (ctx.state === 'suspended') {
         ctx.resume().catch(() => {});
       }
-      return ctx;
+      initAmbience(ctx);
+      if (masterGain) {
+        const target = muted ? 0.0001 : 0.9;
+        masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.05);
+      }
+      return muted ? null : ctx;
     }
 
     function playTone(freq, endFreq, duration, type, volume, delay) {
@@ -37,7 +137,7 @@
       gain.gain.linearRampToValueAtTime(volume || 0.12, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(gain);
-      gain.connect(ac.destination);
+      gain.connect(masterGain || ac.destination);
       osc.start(now);
       osc.stop(now + duration + 0.02);
     }
@@ -61,13 +161,26 @@
 
       const gain = ac.createGain();
       gain.gain.setValueAtTime(0.0001, ac.currentTime);
-      gain.gain.linearRampToValueAtTime(volume || 0.12, ac.currentTime + 0.02);
+      gain.gain.linearRampToValueAtTime(volume || 0.12, ac.currentTime + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + duration);
 
       noise.connect(filter);
       filter.connect(gain);
-      gain.connect(ac.destination);
+      gain.connect(masterGain || ac.destination);
       noise.start();
+    }
+
+    function playCrackle() {
+      playNoise(0.03 + Math.random() * 0.035, 1600 + Math.random() * 1400, 0.045 + Math.random() * 0.035);
+    }
+
+    function playCricket() {
+      const ac = ensureContext();
+      if (!ac) return;
+      const base = 3700 + Math.random() * 550;
+      playTone(base, base + 80, 0.045, 'sine', 0.012, 0);
+      playTone(base, base + 80, 0.045, 'sine', 0.012, 0.075);
+      playTone(base, base + 60, 0.045, 'sine', 0.009, 0.15);
     }
 
     return {
@@ -75,7 +188,51 @@
       isMuted: () => muted,
       toggleMute() {
         muted = !muted;
+        saveMutedPref(muted);
+        if (ctx && masterGain) {
+          masterGain.gain.setTargetAtTime(muted ? 0.0001 : 0.9, ctx.currentTime, 0.04);
+        }
         return muted;
+      },
+      updateAmbience(dt, opts) {
+        if (!ctx || !ambienceInit || ctx.state !== 'running') return;
+        const active = !muted && opts.active;
+        const now = ctx.currentTime;
+
+        const targetFire = active ? (0.045 + 0.075 * opts.fireRatio * opts.fireProximity) : 0.0001;
+        const targetForest = active ? (0.04 + 0.055 * Math.abs(opts.wind || 0.2)) : 0.0001;
+        const targetRain = active && opts.raining ? (0.085 + 0.04 * Math.abs(opts.wind || 0.3)) : 0.0001;
+
+        if (fireGain) fireGain.gain.setTargetAtTime(targetFire, now, 0.18);
+        if (forestGain) forestGain.gain.setTargetAtTime(targetForest, now, 0.24);
+        if (rainGain) rainGain.gain.setTargetAtTime(targetRain, now, 0.3);
+        if (windFilter) {
+          windFilter.frequency.setTargetAtTime(320 + Math.abs(opts.wind || 0.2) * 320, now, 0.35);
+        }
+
+        if (!active) return;
+
+        if (opts.fireRatio > 0.05) {
+          crackleTimer -= dt;
+          if (crackleTimer <= 0) {
+            crackleTimer = 0.22 + Math.random() * (0.95 - Math.min(0.45, opts.fireProximity * 0.45));
+            playCrackle();
+          }
+        }
+        if (!opts.raining) {
+          cricketTimer -= dt;
+          if (cricketTimer <= 0) {
+            cricketTimer = 2.8 + Math.random() * 4.5;
+            playCricket();
+          }
+        }
+      },
+      playFootstep(onDirt, sprinting) {
+        if (muted) return;
+        const vol = sprinting ? 0.07 : 0.045;
+        const freq = onDirt ? 340 + Math.random() * 140 : 210 + Math.random() * 90;
+        playNoise(0.055, freq, vol);
+        playTone(onDirt ? 95 : 74, 48, 0.05, 'triangle', vol * 0.7);
       },
       play(kind) {
         if (muted) return;
@@ -148,18 +305,20 @@
             playTone(150, 58, 0.28, 'sawtooth', 0.12);
             break;
           case 'victory':
-            playTone(392, 392, 0.45, 'triangle', 0.11, 0);
-            playTone(493.88, 493.88, 0.45, 'triangle', 0.11, 0.14);
-            playTone(587.33, 587.33, 0.65, 'sine', 0.13, 0.28);
-            playTone(783.99, 783.99, 0.9, 'sine', 0.11, 0.42);
+            playTone(392, 392, 0.55, 'triangle', 0.12, 0);
+            playTone(493.88, 493.88, 0.55, 'triangle', 0.12, 0.14);
+            playTone(587.33, 587.33, 0.72, 'sine', 0.14, 0.28);
+            playTone(783.99, 783.99, 1.05, 'sine', 0.12, 0.42);
+            playTone(987.77, 987.77, 1.1, 'sine', 0.07, 0.56);
             break;
           case 'thunder':
             playNoise(0.9, 140, 0.22);
             playTone(72, 34, 0.85, 'sawtooth', 0.06);
             break;
           case 'gameOver':
-            playTone(293.66, 277.18, 0.5, 'triangle', 0.12, 0);
-            playTone(220, 196, 0.75, 'sine', 0.12, 0.28);
+            playTone(293.66, 261.63, 0.58, 'triangle', 0.13, 0);
+            playTone(220, 196, 0.85, 'sine', 0.13, 0.26);
+            playTone(146.83, 130.81, 1.1, 'triangle', 0.09, 0.5);
             break;
           default:
             break;
@@ -255,10 +414,36 @@
     if (els.slotFuel) els.slotFuel.addEventListener('click', () => callbacks.onUseResource('fuel'));
     if (els.slotRepair) els.slotRepair.addEventListener('click', () => callbacks.onUseResource('repair'));
 
+    function syncMuteButtons() {
+      const m = sound.isMuted();
+      els.muteIcon.textContent = m ? 'OFF' : 'ON';
+      els.muteBtn.classList.toggle('muted', m);
+      els.muteBtn.setAttribute('aria-pressed', String(!m));
+      const pauseSoundBtn = document.getElementById('pauseMuteBtn');
+      if (pauseSoundBtn) pauseSoundBtn.textContent = m ? 'Sound: OFF' : 'Sound: ON';
+      const titleSoundBtn = document.getElementById('titleMuteBtn');
+      if (titleSoundBtn) titleSoundBtn.textContent = m ? 'Sound: OFF' : 'Sound: ON';
+    }
+
     els.muteBtn.addEventListener('click', () => {
-      const m = sound.toggleMute();
-      els.muteIcon.textContent = m ? '✕' : '♪';
+      sound.toggleMute();
+      syncMuteButtons();
     });
+    const pauseMuteBtn = document.getElementById('pauseMuteBtn');
+    if (pauseMuteBtn) {
+      pauseMuteBtn.addEventListener('click', () => {
+        sound.toggleMute();
+        syncMuteButtons();
+      });
+    }
+    const titleMuteBtn = document.getElementById('titleMuteBtn');
+    if (titleMuteBtn) {
+      titleMuteBtn.addEventListener('click', () => {
+        sound.toggleMute();
+        syncMuteButtons();
+      });
+    }
+    syncMuteButtons();
 
     els.pauseBtn.addEventListener('click', callbacks.onTogglePause);
 
@@ -567,7 +752,7 @@
       showLevelComplete,
       showVictory,
       showGameOver,
-      setMuteIcon: (muted) => { els.muteIcon.textContent = muted ? '✕' : '♪'; }
+      setMuteIcon: () => syncMuteButtons()
     };
   }
 

@@ -105,8 +105,8 @@
           </svg>
           <span class="hud-value score-value" id="scoreDisplay">0</span>
         </div>
-        <button class="icon-btn" id="muteBtn" type="button" aria-label="Toggle sound" title="Toggle sound (M)">
-          <span id="muteIcon">♪</span>
+        <button class="icon-btn sound-toggle-btn" id="muteBtn" type="button" aria-label="Toggle sound" aria-pressed="true" title="Toggle sound (M)">
+          <span id="muteIcon">ON</span>
         </button>
         <button class="icon-btn" id="pauseBtn" type="button" aria-label="Pause game" title="Pause (P / Esc)">
           <span id="pauseIcon">❚❚</span>
@@ -200,6 +200,7 @@
           <div class="overlay-actions">
             <button class="btn btn-primary" id="startBtn" type="button">Begin Watch</button>
             <button class="btn btn-secondary" id="openLevelSelectBtn" type="button">Select Night</button>
+            <button class="btn btn-ghost btn-small-muted" id="titleMuteBtn" type="button">Sound: ON</button>
           </div>
           <p class="best-score-line" id="bestScoreLine"></p>
         </div>
@@ -228,6 +229,7 @@
             <button class="btn btn-primary" id="resumeBtn" type="button">Resume</button>
             <button class="btn btn-secondary" id="restartLevelBtn" type="button">Restart Night</button>
             <button class="btn btn-secondary" id="pauseSelectLevelBtn" type="button">Select Night</button>
+            <button class="btn btn-ghost" id="pauseMuteBtn" type="button">Sound: ON</button>
             <button class="btn btn-ghost" id="titleBtn" type="button">Title Screen</button>
           </div>
         </div>
