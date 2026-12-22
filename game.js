@@ -123,6 +123,8 @@
     let footstepTimer = 0;
     let shakeTime = 0;
     let shakeIntensity = 0;
+    let fadeAlpha = 0.9;
+    let screenFlash = { alpha: 0, color: '#ffe59c' };
     let lastFrameTime = performance.now();
 
     const input = {
@@ -257,6 +259,11 @@
       });
     }
 
+    function triggerFlash(color, alpha) {
+      screenFlash.color = color || '#ffe59c';
+      screenFlash.alpha = Math.max(screenFlash.alpha, alpha || 0.22);
+    }
+
     function shake(intensity, duration) {
       if (!settings.screenShake) return;
       shakeIntensity = Math.max(shakeIntensity, intensity);
@@ -343,6 +350,7 @@
         nightStartInventory = { ...inventory };
       }
       loadNightState(nightNum, true);
+      fadeAlpha = 0.95;
       mode = 'playing';
       ui.setMode('playing');
       ui.showToast(`NIGHT ${level.roman} — ${level.name.toUpperCase()}`, 2400);
@@ -432,6 +440,7 @@
       }
 
       addParticles(player.x, player.y, 28, '#ffe59c', 65, 220, 0.35, 0.85);
+      triggerFlash('#fff0b3', 0.24);
       addFloatingText(
         player.x,
         player.y - 18,
@@ -1628,6 +1637,7 @@
           cf.fuel = Math.max(0, cf.fuel - result.hitCamp.fuelDrain);
           cf.damageFlash = 0.38;
           addParticles(cf.x, cf.y, 20, '#ff6b57', 40, 145, 0.25, 0.7);
+          triggerFlash('#ff5e57', 0.22);
           addFloatingText(cf.x, cf.y - 24, `-${result.hitCamp.hpDamage} CAMP`, '#ff8a80');
           shake(7.5, 0.28);
           ui.sound.play('campHit');
@@ -1694,6 +1704,7 @@
             e.stunTimer = 1.0;
 
             addParticles(player.x, player.y, 18, '#e0525c', 45, 160, 0.25, 0.7);
+            triggerFlash('#e0525c', 0.26);
             addFloatingText(player.x, player.y - 18, '-1 VIT', '#ff8b94');
             shake(8, 0.3);
             ui.sound.play('damage');
@@ -1910,13 +1921,19 @@
         enemies[i].drawEyes(pctx, totalTime);
       }
 
-      // 12. Twinkling pixel fireflies & rising orange campfire sparks (glow brightly on top!)
+      // 12. Twinkling pixel fireflies & rising orange campfire sparks (with crisp faint halo on fireflies!)
       for (let i = 0; i < fireflies.length; i++) {
         const f = fireflies[i];
-        const on = Math.sin(f.phase) > -0.15;
-        if (!on) continue;
+        const wave = Math.sin(f.phase);
+        if (wave <= -0.25) continue;
+        const fx = Math.floor(f.x * 0.5);
+        const fy = Math.floor(f.y * 0.5);
+        if (wave > 0.35) {
+          pctx.fillStyle = f.cool ? 'rgba(130, 245, 232, 0.26)' : 'rgba(255, 226, 128, 0.26)';
+          pctx.fillRect(fx - 1, fy - 1, 3, 3);
+        }
         pctx.fillStyle = f.cool ? '#9ef5e8' : '#ffe88a';
-        pctx.fillRect(Math.floor(f.x * 0.5), Math.floor(f.y * 0.5), 1, 1);
+        pctx.fillRect(fx, fy, 1, 1);
       }
 
       for (let i = 0; i < particles.length; i++) {
@@ -2079,6 +2096,18 @@
         ctx.fillText(ft.text, ft.x, ft.y);
       }
       ctx.globalAlpha = 1;
+      // Crisp impact flash & smooth cinematic fade-in curtain
+      if (screenFlash.alpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = screenFlash.alpha;
+        ctx.fillStyle = screenFlash.color;
+        ctx.fillRect(0, 0, C.WORLD_W, C.WORLD_H);
+        ctx.restore();
+      }
+      if (fadeAlpha > 0.01) {
+        ctx.fillStyle = `rgba(5, 10, 22, ${fadeAlpha.toFixed(3)})`;
+        ctx.fillRect(0, 0, C.WORLD_W, C.WORLD_H);
+      }
       ctx.restore();
     }
 
@@ -2086,6 +2115,8 @@
       const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
       lastFrameTime = now;
       totalTime += dt;
+      if (fadeAlpha > 0) fadeAlpha = Math.max(0, fadeAlpha - dt * 2.2);
+      if (screenFlash.alpha > 0) screenFlash.alpha = Math.max(0, screenFlash.alpha - dt * 1.6);
 
       if (mode === 'playing') {
         updatePlaying(dt);
@@ -2142,6 +2173,8 @@
         } else if (code === 'KeyP' || code === 'Escape') {
           if (mode === 'levelSelect' || mode === 'instructions' || mode === 'settings') closeLevelSelect();
           else togglePause();
+        } else if (code === 'KeyR' && (mode === 'paused' || mode === 'gameOver' || mode === 'levelComplete')) {
+          startNight(currentNight, true);
         } else if (code === 'KeyF' && mode === 'playing') {
           stokeCampfire();
         } else if (code === 'KeyQ' && mode === 'playing') {
@@ -2165,6 +2198,15 @@
     window.addEventListener('keyup', (e) => handleKey(e, false));
     window.addEventListener('blur', () => {
       clearMovementInputs();
+    });
+
+    // Auto-pause cleanly on desktop tab switch so campfire never burns down unseen!
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && mode === 'playing') {
+        setPaused(true);
+      } else if (!document.hidden) {
+        lastFrameTime = performance.now();
+      }
     });
 
     canvas.addEventListener('contextmenu', (e) => {

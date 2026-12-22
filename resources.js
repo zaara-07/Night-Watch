@@ -158,8 +158,10 @@
     const hpRatio = C.clamp(campfire.hp / campfire.maxHp, 0, 1);
     const frame = Math.floor(time * (fuelRatio > 0.3 ? 9 : 13)) % 4;
 
-    // Ground fire glow pool directly on dirt ring (scales with fuel!)
+    // Ground fire glow pool directly on dirt ring (scales with fuel + warm pulsing ring!)
     if (fuelRatio > 0.02) {
+      const shimmer = Math.sin(time * 6.5) > 0.15 ? 1 : 0;
+      px(ctx, x - 14 - shimmer, y - 10 - shimmer, 28 + shimmer * 2, 20 + shimmer * 2, 'rgba(130, 58, 22, 0.34)');
       px(ctx, x - 13, y - 9, 26, 18, campfire.damageFlash > 0 ? '#78222a' : '#542d1a');
       px(ctx, x - 10, y - 7, 20, 14, campfire.damageFlash > 0 ? '#a83232' : '#7d3f1d');
     } else {

@@ -3,28 +3,41 @@
 
   const C = NW.Collision;
 
+  // Pre-allocated flat ray buffer eliminates hundreds of per-frame object allocations for silky 60 FPS!
+  const MAX_RAY_STEPS = 64;
+  const fanX = new Float32Array(MAX_RAY_STEPS + 1);
+  const fanY = new Float32Array(MAX_RAY_STEPS + 1);
+
   function traceFan(ox, oy, startAngle, endAngle, range, steps, occluders) {
-    const pts = [];
+    const count = Math.min(steps, MAX_RAY_STEPS);
     const span = endAngle - startAngle;
-    for (let i = 0; i <= steps; i++) {
-      const a = startAngle + (span * i) / steps;
-      pts.push(C.raycastWalls(ox, oy, a, range, occluders));
+    for (let i = 0; i <= count; i++) {
+      const a = startAngle + (span * i) / count;
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      let closest = range;
+      for (let j = 0; j < occluders.length; j++) {
+        const t = C.rayVsRect(ox, oy, dx, dy, closest, occluders[j]);
+        if (t < closest) closest = t;
+      }
+      fanX[i] = ox + dx * closest;
+      fanY[i] = oy + dy * closest;
     }
-    return pts;
+    return count + 1;
   }
 
-  function tracePolygonPath(ctx, ox, oy, pts, closeToOrigin) {
+  function tracePolygonPath(ctx, ox, oy, ptCount, closeToOrigin) {
     ctx.beginPath();
     if (closeToOrigin) {
       ctx.moveTo(ox, oy);
-      for (let i = 0; i < pts.length; i++) {
-        ctx.lineTo(pts[i].x, pts[i].y);
+      for (let i = 0; i < ptCount; i++) {
+        ctx.lineTo(fanX[i], fanY[i]);
       }
       ctx.closePath();
-    } else if (pts.length > 0) {
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) {
-        ctx.lineTo(pts[i].x, pts[i].y);
+    } else if (ptCount > 0) {
+      ctx.moveTo(fanX[0], fanY[0]);
+      for (let i = 1; i < ptCount; i++) {
+        ctx.lineTo(fanX[i], fanY[i]);
       }
       ctx.closePath();
     }
@@ -346,6 +359,22 @@
       mainCtx.drawImage(lightCanvas, 0, 0);
       mainCtx.globalCompositeOperation = 'lighter';
       mainCtx.drawImage(tintCanvas, 0, 0);
+
+      // Subtle cool-blue diagonal moonlight shafts drifting across the upper forest clearing
+      if (!level.thickFog || sunriseAmt > 0.2) {
+        const moonAlpha = C.clamp(0.035 + Math.sin(time * 0.45) * 0.01 + sunriseAmt * 0.04, 0.02, 0.09);
+        mainCtx.fillStyle = sunriseAmt > 0.35
+          ? `rgba(255, 206, 138, ${moonAlpha.toFixed(3)})`
+          : `rgba(138, 184, 240, ${moonAlpha.toFixed(3)})`;
+        mainCtx.beginPath();
+        mainCtx.moveTo(110, 0); mainCtx.lineTo(155, 0); mainCtx.lineTo(95, PH); mainCtx.lineTo(42, PH);
+        mainCtx.closePath();
+        mainCtx.fill();
+        mainCtx.beginPath();
+        mainCtx.moveTo(310, 0); mainCtx.lineTo(352, 0); mainCtx.lineTo(295, PH); mainCtx.lineTo(246, PH);
+        mainCtx.closePath();
+        mainCtx.fill();
+      }
       mainCtx.restore();
     }
 

@@ -301,7 +301,7 @@ html, body {
   height: 100%;
   width: 100%;
   border-radius: inherit;
-  transition: width 0.08s linear, background 0.25s ease;
+  transition: width 0.18s ease-out, background 0.25s ease;
 }
 
 .oil-fill {
@@ -712,6 +712,14 @@ html, body {
     0 0 42px rgba(255, 134, 42, 0.1),
     inset 0 1px 0 rgba(255, 228, 156, 0.22);
   text-align: center;
+  transform: translateY(12px) scale(0.97);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(214, 168, 92, 0.38) transparent;
+}
+
+.overlay-screen.visible .overlay-card {
+  transform: translateY(0) scale(1);
 }
 
 .menu-forest-card {
