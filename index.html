@@ -80,6 +80,28 @@
       <!-- Subtle floating status banner (e.g. Gate Unlocked!) -->
       <div class="toast-banner" id="toastBanner" role="status" aria-live="polite"></div>
 
+      <!-- Collected Resources Inventory Dock -->
+      <div class="inventory-dock" id="inventoryDock" aria-label="Collected camp supplies">
+        <button class="inv-slot" id="slotWood" type="button" title="Use Wood at campfire [1] (+22 Fuel, +4 Camp HP)">
+          <span class="inv-key">1</span>
+          <span class="inv-icon wood-icon" aria-hidden="true"></span>
+          <span class="inv-name">WOOD</span>
+          <span class="inv-count" id="woodCount">0</span>
+        </button>
+        <button class="inv-slot" id="slotFuel" type="button" title="Use Fuel at campfire [2] (+34 Fuel, +10 Light)">
+          <span class="inv-key">2</span>
+          <span class="inv-icon fuel-icon" aria-hidden="true"></span>
+          <span class="inv-name">FUEL</span>
+          <span class="inv-count" id="fuelCount">0</span>
+        </button>
+        <button class="inv-slot" id="slotRepair" type="button" title="Use Repair Supplies at campfire [3] (+28 Camp HP)">
+          <span class="inv-key">3</span>
+          <span class="inv-icon repair-icon" aria-hidden="true"></span>
+          <span class="inv-name">REPAIR</span>
+          <span class="inv-count" id="repairCount">0</span>
+        </button>
+      </div>
+
       <!-- Title Overlay -->
       <section class="overlay-screen visible" id="titleOverlay" aria-label="Title screen">
         <div class="overlay-card title-card">
@@ -88,9 +110,9 @@
           <p class="game-tagline">Keep the lantern lit. Awaken the braziers. Reach the Dawn Gate.</p>
           <div class="controls-grid">
             <div class="control-chip"><kbd>WASD</kbd> / <kbd>↑↓←→</kbd><span>Move</span></div>
-            <div class="control-chip"><kbd>E</kbd> / <kbd>R-Click</kbd><span>Defend</span></div>
-            <div class="control-chip"><kbd>Space</kbd> / <kbd>Click</kbd><span>Flare Pulse</span></div>
-            <div class="control-chip"><kbd>Shift</kbd><span>Sprint</span></div>
+            <div class="control-chip"><kbd>E</kbd><span>Collect / Use</span></div>
+            <div class="control-chip"><kbd>C</kbd> / <kbd>R-Click</kbd><span>Defend</span></div>
+            <div class="control-chip"><kbd>Q</kbd> / <kbd>Space</kbd><span>Light / Flare</span></div>
           </div>
           <div class="overlay-actions">
             <button class="btn btn-primary" id="startBtn" type="button">Begin Watch</button>

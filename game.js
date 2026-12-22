@@ -50,6 +50,9 @@
     let fireflies = [];
 
     let lastCampAlertTime = -10;
+    let inventory = { wood: 0, fuel: 0, repair: 0 };
+    let nightStartInventory = { wood: 0, fuel: 0, repair: 0 };
+    let nearbyResource = null;
     let score = 0;
     let nightStartScore = 0;
     let bestScore = loadBestScore();
@@ -80,6 +83,7 @@
       onNextNight: () => startNight(currentNight + 1, false),
       onTogglePause: togglePause,
       onFlare: triggerFlare,
+      onUseResource: (type) => useResourceAtCamp(type),
       onTouchInput(key, active) {
         if (key in input) input[key] = active;
       }
@@ -187,7 +191,11 @@
       floatingTexts = [];
       elapsedNight = 0;
       lastCampAlertTime = -10;
-      if (!keepScore) score = 0;
+      nearbyResource = null;
+      if (!keepScore) {
+        score = 0;
+        inventory = { wood: 0, fuel: 0, repair: 0 };
+      }
       spawnAmbientFX();
       syncHUD();
     }
@@ -195,14 +203,18 @@
     function startNewGame() {
       score = 0;
       nightStartScore = 0;
+      inventory = { wood: 0, fuel: 0, repair: 0 };
+      nightStartInventory = { wood: 0, fuel: 0, repair: 0 };
       startNight(1, false);
     }
 
     function startNight(nightNum, isRetry) {
       if (isRetry) {
         score = nightStartScore;
+        inventory = { ...nightStartInventory };
       } else {
         nightStartScore = score;
+        nightStartInventory = { ...inventory };
       }
       loadNightState(nightNum, true);
       mode = 'playing';
@@ -287,6 +299,9 @@
     function syncHUD() {
       if (!level || !player) return;
       const counts = NW.Resources.getCounts(level.braziers, level.resources);
+      const nearCamp = Boolean(
+        level.campfire && player && C.dist(player.x, player.y, level.campfire.x, level.campfire.y) <= 80
+      );
       ui.updateHUD({
         roman: level.roman,
         hp: player.hp,
@@ -299,6 +314,8 @@
         campMaxHp: level.campfire ? level.campfire.maxHp : 100,
         campFuel: level.campfire ? level.campfire.fuel : 100,
         campMaxFuel: level.campfire ? level.campfire.maxFuel : 100,
+        inventory,
+        nearCamp,
         flares: player.flares,
         maxFlares: player.maxFlares,
         litBraziers: counts.litBraziers,
@@ -460,15 +477,140 @@
       }
     }
 
+    function findNearbyCollectible() {
+      if (!level || !player) return null;
+      let best = null;
+      let bestDist = 48;
+      for (let i = 0; i < level.resources.length; i++) {
+        const res = level.resources[i];
+        if (res.collected || !NW.Resources.isInteractResource(res.type)) continue;
+        const d = C.dist(player.x, player.y, res.x, res.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = res;
+        }
+      }
+      return best;
+    }
+
+    function collectResourceNode(res) {
+      if (!res || res.collected) return false;
+      res.collected = true;
+      res.respawnTimer = res.type === 'wood' ? 28 : (res.type === 'fuel' ? 32 : 36);
+      score += 35;
+
+      if (res.type === 'wood') {
+        inventory.wood++;
+        ui.sound.play('wood');
+        addParticles(res.x, res.y, 12, '#d9ab7c', 25, 85, 0.25, 0.55);
+        addFloatingText(res.x, res.y - 16, '+1 WOOD', '#f0caa0');
+      } else if (res.type === 'fuel') {
+        inventory.fuel++;
+        ui.sound.play('oil');
+        addParticles(res.x, res.y, 14, '#ffaa38', 25, 95, 0.25, 0.6);
+        addFloatingText(res.x, res.y - 16, '+1 FUEL', '#ffe294');
+      } else if (res.type === 'repair') {
+        inventory.repair++;
+        ui.sound.play('repair');
+        addParticles(res.x, res.y, 14, '#7cd1a0', 25, 95, 0.25, 0.6);
+        addFloatingText(res.x, res.y - 16, '+1 REPAIR', '#b5f5cc');
+      }
+      syncHUD();
+      return true;
+    }
+
+    function useResourceAtCamp(type) {
+      if (mode !== 'playing' || !level || !level.campfire || !player) return false;
+      const cf = level.campfire;
+      if (C.dist(player.x, player.y, cf.x, cf.y) > 84) {
+        addFloatingText(player.x, player.y - 18, 'MOVE TO CAMPFIRE', '#ffd58a');
+        return false;
+      }
+
+      if (type === 'wood') {
+        if (inventory.wood <= 0) {
+          addFloatingText(player.x, player.y - 18, 'NO WOOD', '#e0a97b');
+          return false;
+        }
+        if (cf.fuel >= cf.maxFuel - 1 && cf.hp >= cf.maxHp - 1) return false;
+        inventory.wood--;
+        cf.fuel = Math.min(cf.maxFuel, cf.fuel + 22);
+        cf.hp = Math.min(cf.maxHp, cf.hp + 4);
+        cf.stokeFlash = 0.4;
+        addParticles(cf.x, cf.y, 18, '#ffb85c', 35, 130, 0.3, 0.75);
+        addFloatingText(cf.x, cf.y - 24, '+22 FUEL (WOOD)', '#ffe294');
+        ui.sound.play('stoke');
+      } else if (type === 'fuel') {
+        if (inventory.fuel <= 0) {
+          addFloatingText(player.x, player.y - 18, 'NO FUEL', '#ff9b7a');
+          return false;
+        }
+        if (cf.fuel >= cf.maxFuel - 1 && player.oil >= player.maxOil - 1) return false;
+        inventory.fuel--;
+        cf.fuel = Math.min(cf.maxFuel, cf.fuel + 34);
+        player.oil = Math.min(player.maxOil, player.oil + 10);
+        cf.stokeFlash = 0.48;
+        addParticles(cf.x, cf.y, 24, '#ffd478', 45, 150, 0.35, 0.85);
+        addFloatingText(cf.x, cf.y - 24, '+34 FUEL', '#ffe294');
+        ui.sound.play('stoke');
+      } else if (type === 'repair') {
+        if (inventory.repair <= 0) {
+          addFloatingText(player.x, player.y - 18, 'NO REPAIR KITS', '#9ce0b6');
+          return false;
+        }
+        if (cf.hp >= cf.maxHp - 1) return false;
+        inventory.repair--;
+        cf.hp = Math.min(cf.maxHp, cf.hp + 28);
+        cf.stokeFlash = 0.45;
+        addParticles(cf.x, cf.y, 20, '#7cd1a0', 35, 130, 0.3, 0.8);
+        addFloatingText(cf.x, cf.y - 24, '+28 CAMP HP', '#b5f5cc');
+        ui.sound.play('repair');
+      } else {
+        return false;
+      }
+
+      syncHUD();
+      return true;
+    }
+
+    function handleInteractKey() {
+      if (mode !== 'playing' || !level || !player) return;
+      // 1. Prioritize collecting nearby wood / fuel / repair supplies with E
+      const targetRes = findNearbyCollectible();
+      if (targetRes) {
+        collectResourceNode(targetRes);
+        return;
+      }
+      // 2. Otherwise, if standing near the campfire, apply the most-needed supply!
+      if (level.campfire && C.dist(player.x, player.y, level.campfire.x, level.campfire.y) <= 84) {
+        const cf = level.campfire;
+        if (cf.hp < cf.maxHp * 0.85 && inventory.repair > 0) {
+          useResourceAtCamp('repair');
+        } else if (cf.fuel < cf.maxFuel * 0.85 && inventory.fuel > 0) {
+          useResourceAtCamp('fuel');
+        } else if (cf.fuel < cf.maxFuel * 0.96 && inventory.wood > 0) {
+          useResourceAtCamp('wood');
+        } else if (cf.hp < cf.maxHp && inventory.repair > 0) {
+          useResourceAtCamp('repair');
+        } else if (cf.fuel < cf.maxFuel && inventory.fuel > 0) {
+          useResourceAtCamp('fuel');
+        } else if (inventory.wood === 0 && inventory.fuel === 0 && inventory.repair === 0) {
+          addFloatingText(player.x, player.y - 18, 'GATHER SUPPLIES [E]', '#ffd58a');
+        }
+      }
+    }
+
     function stokeCampfire() {
       if (mode !== 'playing' || !level || !level.campfire || !player) return;
       const cf = level.campfire;
-      if (C.dist(player.x, player.y, cf.x, cf.y) > 74) {
+      if (C.dist(player.x, player.y, cf.x, cf.y) > 84) {
         addFloatingText(player.x, player.y - 18, 'MOVE NEAR FIRE', '#ffd58a');
         return;
       }
+      if (inventory.wood > 0 && useResourceAtCamp('wood')) return;
+      if (inventory.fuel > 0 && useResourceAtCamp('fuel')) return;
       if (player.oil < 15) {
-        addFloatingText(player.x, player.y - 18, 'NEED OIL', '#ff9b7a');
+        addFloatingText(player.x, player.y - 18, 'NEED WOOD / FUEL', '#ff9b7a');
         return;
       }
       if (cf.fuel >= cf.maxFuel - 1 && cf.hp >= cf.maxHp - 1) return;
@@ -561,10 +703,23 @@
         }
       }
 
-      // Collect resources
+      // Collect walk-over pickups (keys, flares, elixirs) & tick respawns for wood/fuel/repair!
       for (let i = 0; i < level.resources.length; i++) {
         const res = level.resources[i];
-        if (res.collected) continue;
+        if (res.collected) {
+          if (NW.Resources.isInteractResource(res.type) && res.respawnTimer > 0) {
+            res.respawnTimer -= dt;
+            if (res.respawnTimer <= 0) {
+              res.collected = false;
+              res.respawnTimer = 0;
+              addParticles(res.x, res.y, 8, '#ffe6a8', 15, 45, 0.25, 0.55);
+            }
+          }
+          continue;
+        }
+        // Wood, fuel, and repair supplies require pressing E to collect!
+        if (NW.Resources.isInteractResource(res.type)) continue;
+
         if (C.circlesOverlap(player.x, player.y, player.radius, res.x, res.y, res.radius + 4)) {
           res.collected = true;
           if (res.type === 'oil') {
@@ -791,6 +946,8 @@
         if (shakeTime === 0) shakeIntensity = 0;
       }
 
+      nearbyResource = findNearbyCollectible();
+
       updateAmbient(dt);
       syncHUD();
     }
@@ -834,7 +991,7 @@
       NW.Resources.drawCampfire(pctx, level.campfire, totalTime);
 
       // 5. Collectibles & trail braziers
-      NW.Resources.drawResources(pctx, level.resources, totalTime);
+      NW.Resources.drawResources(pctx, level.resources, totalTime, mode === 'playing' && nearbyResource ? nearbyResource.id : null);
       NW.Resources.drawBraziers(pctx, level.braziers, totalTime, mode === 'playing' ? player : null);
 
       // 6. Enemy bodies & Watchman player sprite (depth-sorted cleanly by Y!)
@@ -930,6 +1087,37 @@
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, C.WORLD_W, C.WORLD_H);
 
+      // Crisp readable interaction prompt ([E] WOOD / FUEL / REPAIR or campfire use!)
+      if (mode === 'playing') {
+        ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        const drawPrompt = (px, py, label, accent) => {
+          const w = Math.max(58, label.length * 7 + 16);
+          ctx.fillStyle = 'rgba(7, 14, 28, 0.88)';
+          ctx.fillRect(Math.round(px - w * 0.5), Math.round(py - 11), w, 17);
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(Math.round(px - w * 0.5), Math.round(py - 11), w, 17);
+          ctx.fillStyle = accent;
+          ctx.fillText(label, px, py + 1);
+        };
+
+        if (nearbyResource) {
+          const lbl = `[E] ${nearbyResource.type.toUpperCase()}`;
+          const col = nearbyResource.type === 'repair' ? '#8ff0b8' : (nearbyResource.type === 'wood' ? '#f0caa0' : '#ffe294');
+          drawPrompt(nearbyResource.x, nearbyResource.y - 20, lbl, col);
+        } else if (level.campfire && C.dist(player.x, player.y, level.campfire.x, level.campfire.y) <= 84) {
+          const cf = level.campfire;
+          if (cf.hp < cf.maxHp * 0.85 && inventory.repair > 0) {
+            drawPrompt(cf.x, cf.y - 46, '[E] REPAIR CAMP', '#8ff0b8');
+          } else if (cf.fuel < cf.maxFuel * 0.9 && inventory.fuel > 0) {
+            drawPrompt(cf.x, cf.y - 46, '[E] ADD FUEL', '#ffe294');
+          } else if (cf.fuel < cf.maxFuel * 0.96 && inventory.wood > 0) {
+            drawPrompt(cf.x, cf.y - 46, '[E] ADD WOOD', '#f0caa0');
+          }
+        }
+      }
+
       // Crisp readable floating popups on top
       ctx.font = 'bold 13px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
@@ -975,9 +1163,17 @@
       else if (code === 'KeyA' || code === 'ArrowLeft') input.left = isDown;
       else if (code === 'KeyD' || code === 'ArrowRight') input.right = isDown;
       else if (code === 'ShiftLeft' || code === 'ShiftRight') input.sprint = isDown;
-      else if (code === 'KeyE' || code === 'KeyK') input.defend = isDown;
+      else if (code === 'KeyC' || code === 'KeyK') input.defend = isDown;
       else if (isDown && !e.repeat) {
-        if (code === 'Space') {
+        if (code === 'KeyE') {
+          if (mode === 'playing') handleInteractKey();
+        } else if (code === 'Digit1') {
+          if (mode === 'playing') useResourceAtCamp('wood');
+        } else if (code === 'Digit2') {
+          if (mode === 'playing') useResourceAtCamp('fuel');
+        } else if (code === 'Digit3') {
+          if (mode === 'playing') useResourceAtCamp('repair');
+        } else if (code === 'Space') {
           if (mode === 'playing') triggerFlare();
           else if (mode === 'title') startNewGame();
           else if (mode === 'levelComplete' || mode === 'victory') startNight(currentNight + 1, false);
@@ -1064,6 +1260,7 @@
         targetLocked: player.targetLocked
       } : null,
       gateOpen: level ? level.gate.open : false,
+      inventory: { ...inventory },
       campfire: level && level.campfire ? {
         hp: Math.round(level.campfire.hp),
         maxHp: level.campfire.maxHp,

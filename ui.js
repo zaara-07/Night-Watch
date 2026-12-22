@@ -131,6 +131,14 @@
           case 'click':
             playTone(320, 220, 0.05, 'square', 0.05);
             break;
+          case 'repair':
+            playTone(392, 523.25, 0.14, 'triangle', 0.1);
+            playTone(587.33, 783.99, 0.2, 'sine', 0.09, 0.07);
+            break;
+          case 'wood':
+            playTone(190, 290, 0.11, 'square', 0.06);
+            playTone(310, 420, 0.1, 'triangle', 0.07, 0.04);
+            break;
           case 'stoke':
             playNoise(0.26, 780, 0.15);
             playTone(260, 480, 0.22, 'triangle', 0.1);
@@ -164,6 +172,13 @@
       oilPct: document.getElementById('oilPct'),
       campHpBar: document.getElementById('campHpBar'),
       campFuelBar: document.getElementById('campFuelBar'),
+      inventoryDock: document.getElementById('inventoryDock'),
+      slotWood: document.getElementById('slotWood'),
+      slotFuel: document.getElementById('slotFuel'),
+      slotRepair: document.getElementById('slotRepair'),
+      woodCount: document.getElementById('woodCount'),
+      fuelCount: document.getElementById('fuelCount'),
+      repairCount: document.getElementById('repairCount'),
       brazierCount: document.getElementById('brazierCount'),
       keyCount: document.getElementById('keyCount'),
       clockDisplay: document.getElementById('clockDisplay'),
@@ -211,6 +226,10 @@
     document.getElementById('endlessBtn').addEventListener('click', callbacks.onNextNight);
     document.getElementById('retryBtn').addEventListener('click', callbacks.onRestartLevel);
     document.getElementById('gameOverTitleBtn').addEventListener('click', callbacks.onReturnTitle);
+
+    if (els.slotWood) els.slotWood.addEventListener('click', () => callbacks.onUseResource('wood'));
+    if (els.slotFuel) els.slotFuel.addEventListener('click', () => callbacks.onUseResource('fuel'));
+    if (els.slotRepair) els.slotRepair.addEventListener('click', () => callbacks.onUseResource('repair'));
 
     els.muteBtn.addEventListener('click', () => {
       const m = sound.toggleMute();
@@ -291,6 +310,7 @@
       Object.values(map).forEach((el) => el.classList.remove('visible'));
       if (map[mode]) map[mode].classList.add('visible');
       els.touchControls.classList.toggle('active', mode === 'playing');
+      if (els.inventoryDock) els.inventoryDock.classList.toggle('active', mode === 'playing');
     }
 
     function showToast(text, durationMs) {
@@ -333,6 +353,25 @@
         const cfPct = Math.max(0, Math.min(100, Math.round((snapshot.campFuel / snapshot.campMaxFuel) * 100)));
         els.campFuelBar.style.width = `${cfPct}%`;
         els.campFuelBar.classList.toggle('low', cfPct <= 28);
+      }
+
+      if (snapshot.inventory) {
+        const inv = snapshot.inventory;
+        if (els.woodCount) els.woodCount.textContent = String(inv.wood);
+        if (els.fuelCount) els.fuelCount.textContent = String(inv.fuel);
+        if (els.repairCount) els.repairCount.textContent = String(inv.repair);
+        if (els.slotWood) {
+          els.slotWood.classList.toggle('empty', inv.wood <= 0);
+          els.slotWood.classList.toggle('ready', Boolean(snapshot.nearCamp && inv.wood > 0));
+        }
+        if (els.slotFuel) {
+          els.slotFuel.classList.toggle('empty', inv.fuel <= 0);
+          els.slotFuel.classList.toggle('ready', Boolean(snapshot.nearCamp && inv.fuel > 0));
+        }
+        if (els.slotRepair) {
+          els.slotRepair.classList.toggle('empty', inv.repair <= 0);
+          els.slotRepair.classList.toggle('ready', Boolean(snapshot.nearCamp && inv.repair > 0));
+        }
       }
 
       els.brazierCount.textContent = `${snapshot.litBraziers} / ${snapshot.totalBraziers}`;

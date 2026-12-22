@@ -353,6 +353,132 @@ html, body {
   transform: translate(-50%, 0);
 }
 
+/* ---------- Inventory Resource Dock ---------- */
+.inventory-dock {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(9, 17, 32, 0.88);
+  border: 1px solid var(--border-brass);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  z-index: 15;
+}
+
+.inventory-dock.active {
+  display: flex;
+}
+
+.inv-slot {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(148, 168, 204, 0.22);
+  color: var(--text-main);
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.inv-slot:hover {
+  background: rgba(255, 168, 66, 0.16);
+  border-color: var(--border-brass);
+}
+
+.inv-slot:active {
+  transform: scale(0.95);
+}
+
+.inv-slot.empty {
+  opacity: 0.5;
+}
+
+.inv-slot.ready {
+  border-color: rgba(255, 214, 118, 0.68);
+  box-shadow: 0 0 10px rgba(255, 168, 66, 0.22);
+}
+
+.inv-key {
+  font-size: 0.62rem;
+  color: var(--amber-hot);
+  background: rgba(247, 183, 76, 0.16);
+  border: 1px solid rgba(214, 168, 92, 0.35);
+  border-radius: 3px;
+  padding: 0 4px;
+  line-height: 1.35;
+}
+
+.inv-name {
+  letter-spacing: 0.08em;
+  font-size: 0.66rem;
+  color: var(--text-muted);
+}
+
+.inv-count {
+  font-size: 0.84rem;
+  color: var(--amber-hot);
+  font-variant-numeric: tabular-nums;
+  min-width: 12px;
+  text-align: right;
+}
+
+.inv-icon {
+  display: inline-block;
+  width: 12px;
+  height: 10px;
+  border-radius: 2px;
+  position: relative;
+}
+
+.wood-icon {
+  background: linear-gradient(180deg, #a66c3e 0%, #6e4226 100%);
+  border: 1px solid #d9ab7c;
+}
+
+.fuel-icon {
+  width: 10px;
+  height: 12px;
+  background: linear-gradient(180deg, #ffaa38 0%, #d94c24 100%);
+  border: 1px solid #ffe294;
+}
+
+.repair-icon {
+  width: 12px;
+  height: 11px;
+  background: linear-gradient(180deg, #59c98f 0%, #2f6b4e 100%);
+  border: 1px solid #c9f7dc;
+}
+
+.repair-icon::before,
+.repair-icon::after {
+  content: '';
+  position: absolute;
+  background: #eafff2;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.repair-icon::before { width: 6px; height: 2px; }
+.repair-icon::after { width: 2px; height: 6px; }
+
+@media (max-width: 780px) {
+  .inventory-dock { bottom: 6px; gap: 5px; padding: 4px 6px; }
+  .inv-name, .inv-key { display: none; }
+  .inv-slot { padding: 4px 7px; gap: 4px; }
+}
+
 /* ---------- Overlay Screens ---------- */
 .overlay-screen {
   position: absolute;

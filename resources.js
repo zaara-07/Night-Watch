@@ -5,10 +5,17 @@
 
   const ITEM_COLORS = {
     oil: { core: '#fff0a8', mid: '#ff9c38', glow: 'rgba(255, 156, 56, 0.36)' },
+    wood: { core: '#e3b584', mid: '#8c5a32', glow: 'rgba(214, 152, 92, 0.34)' },
+    fuel: { core: '#ffe29a', mid: '#e8682c', glow: 'rgba(255, 134, 48, 0.42)' },
+    repair: { core: '#d4f5df', mid: '#4eb87d', glow: 'rgba(89, 212, 140, 0.42)' },
     key: { core: '#dcfff9', mid: '#56d1c6', glow: 'rgba(86, 209, 198, 0.42)' },
     flare: { core: '#fff2bf', mid: '#ff6f3c', glow: 'rgba(255, 118, 56, 0.42)' },
     elixir: { core: '#ffd6dd', mid: '#e04f5f', glow: 'rgba(224, 79, 95, 0.42)' }
   };
+
+  function isInteractResource(type) {
+    return type === 'wood' || type === 'fuel' || type === 'repair';
+  }
 
   function px(ctx, x, y, w, h, color) {
     ctx.fillStyle = color;
@@ -317,9 +324,9 @@
   }
 
   /**
-   * Draws floating pixel-art pickups (oil flask, relic key, flare tube, vitality elixir).
+   * Draws floating pixel-art pickups (wood, fuel, repair supplies, keys, flares, elixirs).
    */
-  function drawResources(ctx, resources, time) {
+  function drawResources(ctx, resources, time, highlightedId) {
     for (let i = 0; i < resources.length; i++) {
       const res = resources[i];
       if (res.collected) continue;
@@ -328,14 +335,55 @@
       const bob = Math.round(Math.sin(time * 4 + res.seed) * 1.4);
       const y = Math.floor(res.y * 0.5) + bob;
       const palette = ITEM_COLORS[res.type] || ITEM_COLORS.oil;
+      const isHighlight = highlightedId && res.id === highlightedId;
 
       // Ground glow shadow
       ctx.fillStyle = palette.glow;
       ctx.beginPath();
-      ctx.arc(x, Math.floor(res.y * 0.5) + 3, 7, 0, Math.PI * 2);
+      ctx.arc(x, Math.floor(res.y * 0.5) + 3, isHighlight ? 9 : 7, 0, Math.PI * 2);
       ctx.fill();
 
-      if (res.type === 'oil') {
+      // Highlight ring for nearby [E]-collectible resource!
+      if (isHighlight) {
+        ctx.strokeStyle = '#fff2b0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(x, Math.floor(res.y * 0.5) + 1, 9 + (Math.sin(time * 8) > 0 ? 1 : 0), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (res.type === 'wood') {
+        // Pixel strapped firewood log bundle
+        px(ctx, x - 5, y - 1, 10, 5, '#4d2f1d');
+        px(ctx, x - 4, y - 3, 8, 5, '#73482b');
+        px(ctx, x - 4, y - 1, 3, 3, '#c9986b'); // cut log face left
+        px(ctx, x - 3, y, 1, 1, '#7a5233');
+        px(ctx, x + 1, y - 2, 3, 3, '#d9ab7c'); // cut log face top-right
+        px(ctx, x + 2, y - 1, 1, 1, '#7a5233');
+        px(ctx, x - 1, y - 3, 2, 7, '#a8844c'); // rope strap
+      } else if (res.type === 'fuel') {
+        // Pixel amber-crimson fuel jerrycan
+        px(ctx, x - 4, y - 4, 8, 8, '#9e3320');
+        px(ctx, x - 3, y - 3, 6, 6, '#e05b2b');
+        px(ctx, x - 2, y - 2, 4, 4, '#ffaa38'); // bright amber badge
+        px(ctx, x - 1, y - 1, 2, 2, '#fff1ad');
+        // Handle & spout cap
+        px(ctx, x - 2, y - 5, 4, 1, '#d9b25f');
+        px(ctx, x + 2, y - 6, 2, 2, '#ffe08a');
+      } else if (res.type === 'repair') {
+        // Pixel repair supply crate with green cross
+        px(ctx, x - 5, y - 4, 10, 8, '#28453a');
+        px(ctx, x - 4, y - 3, 8, 6, '#3f7359');
+        px(ctx, x - 4, y - 3, 8, 1, '#7cd1a0');
+        // Handle on top
+        px(ctx, x - 2, y - 5, 4, 1, '#b8a074');
+        // Repair cross emblem
+        px(ctx, x - 1, y - 2, 2, 4, '#e8fff0');
+        px(ctx, x - 2, y - 1, 4, 2, '#e8fff0');
+        // Corner metal clasps
+        px(ctx, x - 4, y + 2, 1, 1, '#d9c082');
+        px(ctx, x + 3, y + 2, 1, 1, '#d9c082');
+      } else if (res.type === 'oil') {
         // Pixel amber oil flask
         px(ctx, x - 1, y - 5, 3, 2, '#5c3c24');
         px(ctx, x - 3, y - 3, 7, 6, '#cc6b1d');
@@ -369,6 +417,7 @@
 
   NW.Resources = {
     ITEM_COLORS,
+    isInteractResource,
     getCounts,
     drawGrassTufts,
     drawProps,

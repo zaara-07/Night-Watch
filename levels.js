@@ -58,9 +58,14 @@
       resources: [
         { type: 'key', col: 18.5, row: 11.2 },
         { type: 'key', col: 11.5, row: 2.8 },
-        { type: 'oil', col: 2.2, row: 6.5 },
-        { type: 'oil', col: 20.8, row: 6.5 },
-        { type: 'oil', col: 4.5, row: 11.2 },
+        { type: 'wood', col: 8.2, row: 5.2 },
+        { type: 'wood', col: 14.8, row: 8.2 },
+        { type: 'wood', col: 6.5, row: 10.5 },
+        { type: 'fuel', col: 2.2, row: 6.5 },
+        { type: 'fuel', col: 20.8, row: 6.5 },
+        { type: 'fuel', col: 15.2, row: 3.0 },
+        { type: 'repair', col: 4.5, row: 11.2 },
+        { type: 'repair', col: 16.5, row: 10.2 },
         { type: 'flare', col: 7.2, row: 6.5 },
         { type: 'elixir', col: 16.0, row: 6.5 }
       ],
@@ -127,10 +132,14 @@
       resources: [
         { type: 'key', col: 11.5, row: 2.4 },
         { type: 'key', col: 1.8, row: 6.5 },
-        { type: 'oil', col: 8.5, row: 2.8 },
-        { type: 'oil', col: 14.5, row: 2.8 },
-        { type: 'oil', col: 8.5, row: 10.2 },
-        { type: 'oil', col: 14.5, row: 10.2 },
+        { type: 'wood', col: 8.5, row: 2.8 },
+        { type: 'wood', col: 14.5, row: 10.2 },
+        { type: 'wood', col: 14.8, row: 6.2 },
+        { type: 'fuel', col: 14.5, row: 2.8 },
+        { type: 'fuel', col: 8.5, row: 10.2 },
+        { type: 'fuel', col: 8.2, row: 6.5 },
+        { type: 'repair', col: 6.2, row: 2.0 },
+        { type: 'repair', col: 16.8, row: 11.0 },
         { type: 'flare', col: 21.2, row: 6.5 },
         { type: 'flare', col: 5.5, row: 6.5 },
         { type: 'elixir', col: 11.5, row: 11.4 }
@@ -207,10 +216,14 @@
         { type: 'key', col: 11.5, row: 11.2 },
         { type: 'key', col: 1.8, row: 6.5 },
         { type: 'key', col: 21.2, row: 6.5 },
-        { type: 'oil', col: 8.5, row: 2.0 },
-        { type: 'oil', col: 14.5, row: 2.0 },
-        { type: 'oil', col: 8.5, row: 11.2 },
-        { type: 'oil', col: 14.5, row: 11.2 },
+        { type: 'wood', col: 8.5, row: 2.0 },
+        { type: 'wood', col: 14.5, row: 11.2 },
+        { type: 'wood', col: 14.8, row: 6.2 },
+        { type: 'fuel', col: 14.5, row: 2.0 },
+        { type: 'fuel', col: 8.5, row: 11.2 },
+        { type: 'fuel', col: 8.2, row: 6.2 },
+        { type: 'repair', col: 4.8, row: 5.0 },
+        { type: 'repair', col: 18.2, row: 8.2 },
         { type: 'flare', col: 7.2, row: 6.5 },
         { type: 'flare', col: 16.0, row: 6.5 },
         { type: 'elixir', col: 11.5, row: 4.2 }
@@ -636,6 +649,7 @@
       y: res.row * TS + TS * 0.5,
       radius: res.type === 'key' ? 12 : 11,
       collected: false,
+      respawnTimer: 0,
       seed: i * 2.41 + 0.5
     }));
 
