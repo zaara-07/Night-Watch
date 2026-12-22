@@ -1,0 +1,351 @@
+(function (NW) {
+  'use strict';
+
+  function createSoundEngine() {
+    let ctx = null;
+    let muted = false;
+
+    function ensureContext() {
+      if (muted) return null;
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        try {
+          ctx = new AudioCtx();
+        } catch (_e) {
+          return null;
+        }
+      }
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
+    }
+
+    function playTone(freq, endFreq, duration, type, volume, delay) {
+      const ac = ensureContext();
+      if (!ac) return;
+      const now = ac.currentTime + (delay || 0);
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== null && endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume || 0.12, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function playNoise(duration, filterFreq, volume) {
+      const ac = ensureContext();
+      if (!ac) return;
+      const bufferSize = Math.max(1, Math.floor(ac.sampleRate * duration));
+      const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const noise = ac.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ac.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(filterFreq, ac.currentTime);
+      filter.Q.setValueAtTime(1.2, ac.currentTime);
+
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, ac.currentTime);
+      gain.gain.linearRampToValueAtTime(volume || 0.12, ac.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ac.destination);
+      noise.start();
+    }
+
+    return {
+      unlock: ensureContext,
+      isMuted: () => muted,
+      toggleMute() {
+        muted = !muted;
+        return muted;
+      },
+      play(kind) {
+        if (muted) return;
+        switch (kind) {
+          case 'oil':
+            playTone(360, 620, 0.16, 'triangle', 0.1);
+            playTone(540, 740, 0.14, 'sine', 0.07, 0.05);
+            break;
+          case 'key':
+            playTone(587.33, 587.33, 0.18, 'triangle', 0.12, 0);
+            playTone(880, 880, 0.28, 'sine', 0.1, 0.08);
+            break;
+          case 'flarePickup':
+            playTone(440, 660, 0.18, 'sawtooth', 0.05);
+            playTone(660, 880, 0.2, 'triangle', 0.08, 0.06);
+            break;
+          case 'elixir':
+            playTone(392, 523.25, 0.18, 'sine', 0.11, 0);
+            playTone(523.25, 659.25, 0.24, 'sine', 0.1, 0.08);
+            break;
+          case 'ignite':
+            playNoise(0.38, 650, 0.16);
+            playTone(220, 440, 0.34, 'triangle', 0.1);
+            playTone(330, 554.37, 0.4, 'sine', 0.07, 0.08);
+            break;
+          case 'flare':
+            playNoise(0.45, 1400, 0.2);
+            playTone(520, 120, 0.42, 'triangle', 0.13);
+            break;
+          case 'gateOpen':
+            playTone(293.66, 293.66, 1.1, 'sine', 0.14, 0);
+            playTone(440, 440, 1.0, 'triangle', 0.08, 0.04);
+            playTone(587.33, 587.33, 0.9, 'sine', 0.06, 0.18);
+            break;
+          case 'damage':
+            playNoise(0.22, 300, 0.22);
+            playTone(150, 58, 0.28, 'sawtooth', 0.12);
+            break;
+          case 'victory':
+            playTone(392, 392, 0.45, 'triangle', 0.11, 0);
+            playTone(493.88, 493.88, 0.45, 'triangle', 0.11, 0.14);
+            playTone(587.33, 587.33, 0.65, 'sine', 0.13, 0.28);
+            playTone(783.99, 783.99, 0.9, 'sine', 0.11, 0.42);
+            break;
+          case 'gameOver':
+            playTone(293.66, 277.18, 0.5, 'triangle', 0.12, 0);
+            playTone(220, 196, 0.75, 'sine', 0.12, 0.28);
+            break;
+          default:
+            break;
+        }
+      }
+    };
+  }
+
+  function createUI(callbacks) {
+    const els = {
+      nightDisplay: document.getElementById('nightDisplay'),
+      healthPips: document.getElementById('healthPips'),
+      oilBar: document.getElementById('oilBar'),
+      brazierCount: document.getElementById('brazierCount'),
+      keyCount: document.getElementById('keyCount'),
+      clockDisplay: document.getElementById('clockDisplay'),
+      flarePips: document.getElementById('flarePips'),
+      scoreDisplay: document.getElementById('scoreDisplay'),
+      muteBtn: document.getElementById('muteBtn'),
+      muteIcon: document.getElementById('muteIcon'),
+      pauseBtn: document.getElementById('pauseBtn'),
+      toastBanner: document.getElementById('toastBanner'),
+      bestScoreLine: document.getElementById('bestScoreLine'),
+
+      titleOverlay: document.getElementById('titleOverlay'),
+      pauseOverlay: document.getElementById('pauseOverlay'),
+      levelCompleteOverlay: document.getElementById('levelCompleteOverlay'),
+      victoryOverlay: document.getElementById('victoryOverlay'),
+      gameOverOverlay: document.getElementById('gameOverOverlay'),
+
+      completeKicker: document.getElementById('completeKicker'),
+      completeHeading: document.getElementById('completeHeading'),
+      completeSummary: document.getElementById('completeSummary'),
+      victorySummary: document.getElementById('victorySummary'),
+      gameOverReason: document.getElementById('gameOverReason'),
+      gameOverSummary: document.getElementById('gameOverSummary'),
+
+      touchControls: document.getElementById('touchControls'),
+      touchDpad: document.getElementById('touchDpad'),
+      touchSprintBtn: document.getElementById('touchSprintBtn'),
+      touchFlareBtn: document.getElementById('touchFlareBtn')
+    };
+
+    const sound = createSoundEngine();
+    let toastTimer = null;
+
+    // Button listeners
+    document.getElementById('startBtn').addEventListener('click', () => {
+      sound.unlock();
+      callbacks.onStart();
+    });
+    document.getElementById('resumeBtn').addEventListener('click', callbacks.onResume);
+    document.getElementById('restartLevelBtn').addEventListener('click', callbacks.onRestartLevel);
+    document.getElementById('titleBtn').addEventListener('click', callbacks.onReturnTitle);
+    document.getElementById('nextNightBtn').addEventListener('click', callbacks.onNextNight);
+    document.getElementById('playAgainBtn').addEventListener('click', callbacks.onStart);
+    document.getElementById('endlessBtn').addEventListener('click', callbacks.onNextNight);
+    document.getElementById('retryBtn').addEventListener('click', callbacks.onRestartLevel);
+    document.getElementById('gameOverTitleBtn').addEventListener('click', callbacks.onReturnTitle);
+
+    els.muteBtn.addEventListener('click', () => {
+      const m = sound.toggleMute();
+      els.muteIcon.textContent = m ? '✕' : '♪';
+    });
+
+    els.pauseBtn.addEventListener('click', callbacks.onTogglePause);
+
+    // Touch controls binding
+    function bindHoldButton(btn, onChange) {
+      if (!btn) return;
+      const start = (e) => {
+        e.preventDefault();
+        sound.unlock();
+        btn.classList.add('pressed');
+        onChange(true);
+      };
+      const end = (e) => {
+        e.preventDefault();
+        btn.classList.remove('pressed');
+        onChange(false);
+      };
+      btn.addEventListener('touchstart', start, { passive: false });
+      btn.addEventListener('touchend', end, { passive: false });
+      btn.addEventListener('touchcancel', end, { passive: false });
+    }
+
+    if (els.touchDpad) {
+      const dirs = els.touchDpad.querySelectorAll('[data-dir]');
+      dirs.forEach((btn) => {
+        const dir = btn.getAttribute('data-dir');
+        bindHoldButton(btn, (active) => callbacks.onTouchInput(dir, active));
+      });
+    }
+    bindHoldButton(els.touchSprintBtn, (active) => callbacks.onTouchInput('sprint', active));
+    if (els.touchFlareBtn) {
+      els.touchFlareBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        sound.unlock();
+        els.touchFlareBtn.classList.add('pressed');
+        callbacks.onFlare();
+      }, { passive: false });
+      els.touchFlareBtn.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        els.touchFlareBtn.classList.remove('pressed');
+      }, { passive: false });
+    }
+
+    function renderPips(container, count, max, cls) {
+      let html = '';
+      for (let i = 0; i < max; i++) {
+        html += `<span class="pip ${cls}${i >= count ? ' empty' : ''}"></span>`;
+      }
+      if (container.dataset.sig !== `${count}/${max}`) {
+        container.innerHTML = html;
+        container.dataset.sig = `${count}/${max}`;
+      }
+    }
+
+    function formatClock(dawnProgress) {
+      // 12:00 AM -> 6:00 AM (360 minutes)
+      const totalMins = Math.min(360, Math.floor(dawnProgress * 360));
+      const h24 = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      const h12 = h24 === 0 ? 12 : h24;
+      return `${h12}:${String(mins).padStart(2, '0')} AM`;
+    }
+
+    function setMode(mode) {
+      const map = {
+        title: els.titleOverlay,
+        paused: els.pauseOverlay,
+        levelComplete: els.levelCompleteOverlay,
+        victory: els.victoryOverlay,
+        gameOver: els.gameOverOverlay
+      };
+      Object.values(map).forEach((el) => el.classList.remove('visible'));
+      if (map[mode]) map[mode].classList.add('visible');
+      els.touchControls.classList.toggle('active', mode === 'playing');
+    }
+
+    function showToast(text, durationMs) {
+      if (!els.toastBanner) return;
+      els.toastBanner.textContent = text;
+      els.toastBanner.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        els.toastBanner.classList.remove('show');
+      }, durationMs || 2200);
+    }
+
+    function renderSummary(container, items) {
+      container.innerHTML = items.map((item) => (
+        `<div class="summary-cell"><span class="s-label">${item.label}</span><span class="s-val">${item.value}</span></div>`
+      )).join('');
+    }
+
+    function updateHUD(snapshot) {
+      els.nightDisplay.textContent = `NIGHT ${snapshot.roman}`;
+      renderPips(els.healthPips, snapshot.hp, snapshot.maxHp, 'health-pip');
+      renderPips(els.flarePips, snapshot.flares, snapshot.maxFlares, 'flare-pip');
+
+      const oilPct = Math.max(0, Math.min(100, Math.round((snapshot.oil / snapshot.maxOil) * 100)));
+      els.oilBar.style.width = `${oilPct}%`;
+      els.oilBar.classList.toggle('low', oilPct <= 25);
+
+      els.brazierCount.textContent = `${snapshot.litBraziers} / ${snapshot.totalBraziers}`;
+      els.keyCount.textContent = `${snapshot.keysCollected} / ${snapshot.totalKeys}`;
+      els.clockDisplay.textContent = formatClock(snapshot.dawnProgress);
+      els.scoreDisplay.textContent = String(snapshot.score);
+
+      if (snapshot.bestScore > 0) {
+        els.bestScoreLine.textContent = `BEST WATCH: ${snapshot.bestScore} PTS`;
+      } else {
+        els.bestScoreLine.textContent = '';
+      }
+    }
+
+    function showLevelComplete(level, stats) {
+      els.completeKicker.textContent = level.name.toUpperCase();
+      els.completeHeading.textContent = `NIGHT ${level.roman} CLEARED`;
+      renderSummary(els.completeSummary, [
+        { label: 'Time', value: `${Math.round(stats.elapsed)}s` },
+        { label: 'Oil Left', value: `${Math.round(stats.oil)}%` },
+        { label: 'Night Bonus', value: `+${stats.bonus}` },
+        { label: 'Total Score', value: String(stats.score) }
+      ]);
+      setMode('levelComplete');
+    }
+
+    function showVictory(stats) {
+      renderSummary(els.victorySummary, [
+        { label: 'Nights Cleared', value: String(stats.nightsCleared) },
+        { label: 'Best Score', value: String(stats.bestScore) },
+        { label: 'Health Left', value: `${stats.hp} / ${stats.maxHp}` },
+        { label: 'Final Score', value: String(stats.score) }
+      ]);
+      setMode('victory');
+    }
+
+    function showGameOver(reason, stats) {
+      els.gameOverReason.textContent = reason;
+      renderSummary(els.gameOverSummary, [
+        { label: 'Reached', value: `Night ${stats.roman}` },
+        { label: 'Braziers Lit', value: `${stats.litBraziers} / ${stats.totalBraziers}` },
+        { label: 'Best Score', value: String(stats.bestScore) },
+        { label: 'Score', value: String(stats.score) }
+      ]);
+      setMode('gameOver');
+    }
+
+    return {
+      sound,
+      setMode,
+      showToast,
+      updateHUD,
+      showLevelComplete,
+      showVictory,
+      showGameOver,
+      setMuteIcon: (muted) => { els.muteIcon.textContent = muted ? '✕' : '♪'; }
+    };
+  }
+
+  NW.UI = {
+    createUI
+  };
+})(window.NightWatch = window.NightWatch || {});
