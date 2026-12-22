@@ -917,7 +917,49 @@ html, body {
 }
 
 .compact-card {
-  width: min(420px, 100%);
+  width: min(460px, 100%);
+  max-height: 94%;
+  overflow-y: auto;
+}
+
+.end-emblem {
+  display: block;
+  margin: 0 auto 6px;
+  image-rendering: pixelated;
+}
+
+.victory-card {
+  border-color: rgba(118, 228, 166, 0.56);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 206, 98, 0.2) 0%, rgba(89, 212, 140, 0.08) 38%, rgba(16, 26, 46, 0) 68%),
+    linear-gradient(180deg, rgba(16, 30, 48, 0.96) 0%, rgba(8, 14, 28, 0.97) 100%);
+}
+
+.victory-kicker {
+  color: #96f2be;
+}
+
+.defeat-card {
+  border-color: rgba(240, 102, 112, 0.54);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(224, 72, 86, 0.2) 0%, rgba(16, 24, 42, 0) 62%),
+    linear-gradient(180deg, rgba(28, 16, 28, 0.96) 0%, rgba(10, 13, 24, 0.98) 100%);
+}
+
+.defeat-emblem {
+  filter: grayscale(0.82) brightness(0.65) drop-shadow(0 0 12px rgba(224, 72, 86, 0.35));
+}
+
+.btn-defeat {
+  background: linear-gradient(180deg, #ff8f96 0%, #d44250 100%);
+  color: #1c090b;
+  border-color: #ffb8bd;
+  box-shadow: 0 6px 20px rgba(224, 72, 86, 0.35);
+}
+
+.btn-defeat:hover {
+  background: linear-gradient(180deg, #ffa8ad 0%, #e35461 100%);
+  box-shadow: 0 8px 24px rgba(224, 72, 86, 0.5);
 }
 
 .level-select-card {

@@ -684,6 +684,8 @@
       ui.sound.play('gameOver');
       ui.showGameOver(reason, {
         roman: level.roman,
+        elapsed: elapsedNight,
+        survivalTarget: level.survivalSeconds || 0,
         campHp: level.campfire ? level.campfire.hp : 0,
         campFuel: level.campfire ? level.campfire.fuel : 0,
         score,
@@ -1618,7 +1620,7 @@
             ui.showToast('CAMP UNDER ATTACK!', 2000);
           }
           if (cf.hp <= 0) {
-            handleGameOver('The campfire was extinguished by forest shadows.');
+            handleGameOver('Camp health reached zero. The shadows extinguished the fire.');
             return;
           }
           if (cf.fuel <= 0) {

@@ -426,7 +426,11 @@
     document.getElementById('restartLevelBtn').addEventListener('click', callbacks.onRestartLevel);
     document.getElementById('titleBtn').addEventListener('click', callbacks.onReturnTitle);
     document.getElementById('nextNightBtn').addEventListener('click', callbacks.onNextNight);
+    document.getElementById('completeRestartBtn').addEventListener('click', callbacks.onRestartLevel);
+    document.getElementById('completeTitleBtn').addEventListener('click', callbacks.onReturnTitle);
     document.getElementById('playAgainBtn').addEventListener('click', callbacks.onStart);
+    document.getElementById('victoryRestartBtn').addEventListener('click', callbacks.onRestartLevel);
+    document.getElementById('victoryTitleBtn').addEventListener('click', callbacks.onReturnTitle);
     document.getElementById('endlessBtn').addEventListener('click', callbacks.onNextNight);
     document.getElementById('retryBtn').addEventListener('click', callbacks.onRestartLevel);
     document.getElementById('gameOverTitleBtn').addEventListener('click', callbacks.onReturnTitle);
@@ -762,8 +766,8 @@
     }
 
     function showLevelComplete(level, stats) {
-      els.completeKicker.textContent = level.name.toUpperCase();
-      els.completeHeading.textContent = `NIGHT ${level.roman} CLEARED`;
+      els.completeKicker.textContent = `VICTORY · ${level.name.toUpperCase()}`;
+      els.completeHeading.textContent = `NIGHT ${level.roman} COMPLETE`;
       els.completeSummary.innerHTML = buildRatingBreakdownHTML(stats);
       setMode('levelComplete');
     }
@@ -775,10 +779,18 @@
       setMode('victory');
     }
 
+    function formatMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+
     function showGameOver(reason, stats) {
       els.gameOverReason.textContent = reason;
+      const survivedText = stats.survivalTarget > 0
+        ? `${formatMMSS(stats.elapsed)} / ${formatMMSS(stats.survivalTarget)}`
+        : formatMMSS(stats.elapsed || 0);
       renderSummary(els.gameOverSummary, [
-        { label: 'Reached', value: `Night ${stats.roman}` },
+        { label: 'Survived', value: survivedText },
         { label: 'Camp HP', value: `${Math.round(stats.campHp)}%` },
         { label: 'Fire Fuel', value: `${Math.round(stats.campFuel)}%` },
         { label: 'Score', value: String(stats.score) }

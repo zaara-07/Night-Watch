@@ -307,45 +307,52 @@
         </div>
       </section>
 
-      <!-- Night Cleared Overlay -->
+      <!-- Night Victory / Cleared Overlay (Nights I–IV) -->
       <section class="overlay-screen" id="levelCompleteOverlay" aria-label="Night cleared">
-        <div class="overlay-card compact-card">
-          <div class="overlay-kicker" id="completeKicker">DAWN BREAKS</div>
+        <div class="overlay-card menu-forest-card victory-card compact-card">
+          <img class="end-emblem emblem-glow" src="assets/emblem.svg" alt="" width="54" height="54">
+          <div class="overlay-kicker victory-kicker" id="completeKicker">VICTORY · TIMER SURVIVED</div>
           <h2 class="overlay-heading" id="completeHeading">NIGHT I CLEARED</h2>
           <div class="summary-grid" id="completeSummary"></div>
           <div class="overlay-actions">
-            <button class="btn btn-primary" id="nextNightBtn" type="button">Next Night</button>
+            <button class="btn btn-primary" id="nextNightBtn" type="button">Next Level</button>
+            <button class="btn btn-secondary" id="completeRestartBtn" type="button">Restart</button>
             <button class="btn btn-secondary" id="completeSelectLevelBtn" type="button">Select Night</button>
+            <button class="btn btn-ghost btn-small-muted" id="completeTitleBtn" type="button">Main Menu</button>
           </div>
         </div>
       </section>
 
-      <!-- Victory Overlay -->
+      <!-- Grand Campaign Victory Overlay (Night V: Sunrise Reached) -->
       <section class="overlay-screen" id="victoryOverlay" aria-label="Victory">
-        <div class="overlay-card compact-card">
-          <div class="overlay-kicker">MORNING BELLS</div>
-          <h2 class="overlay-heading">ESTATE SAVED</h2>
-          <p class="overlay-sub">You kept every flame alive until the sun reclaimed the grounds.</p>
+        <div class="overlay-card menu-forest-card victory-card compact-card">
+          <img class="end-emblem emblem-glow" src="assets/emblem.svg" alt="" width="58" height="58">
+          <div class="overlay-kicker victory-kicker">VICTORY · MORNING BELLS</div>
+          <h2 class="overlay-heading">SUNRISE REACHED</h2>
+          <p class="overlay-sub">You survived until sunrise and kept the campsite flame burning.</p>
           <div class="summary-grid" id="victorySummary"></div>
           <div class="overlay-actions">
             <button class="btn btn-primary" id="playAgainBtn" type="button">Play Again</button>
+            <button class="btn btn-secondary" id="victoryRestartBtn" type="button">Restart</button>
             <button class="btn btn-secondary" id="victorySelectLevelBtn" type="button">Select Night</button>
-            <button class="btn btn-ghost" id="endlessBtn" type="button">Continue Watch</button>
+            <button class="btn btn-ghost btn-small-muted" id="endlessBtn" type="button">Continue Watch</button>
+            <button class="btn btn-ghost btn-small-muted" id="victoryTitleBtn" type="button">Main Menu</button>
           </div>
         </div>
       </section>
 
-      <!-- Game Over Overlay -->
-      <section class="overlay-screen" id="gameOverOverlay" aria-label="Game over">
-        <div class="overlay-card compact-card">
-          <div class="overlay-kicker danger-kicker">LIGHT EXTINGUISHED</div>
+      <!-- Defeat / Game Over Overlay -->
+      <section class="overlay-screen" id="gameOverOverlay" aria-label="Defeat">
+        <div class="overlay-card menu-forest-card defeat-card compact-card">
+          <img class="end-emblem defeat-emblem" src="assets/emblem.svg" alt="" width="54" height="54">
+          <div class="overlay-kicker danger-kicker">DEFEAT · CAMP LOST</div>
           <h2 class="overlay-heading">WATCH FALLEN</h2>
-          <p class="overlay-sub" id="gameOverReason">The shadows overtook the courtyard.</p>
+          <p class="overlay-sub" id="gameOverReason">Camp health reached zero. The shadows extinguished the fire.</p>
           <div class="summary-grid" id="gameOverSummary"></div>
           <div class="overlay-actions">
-            <button class="btn btn-primary" id="retryBtn" type="button">Retry Night</button>
+            <button class="btn btn-primary btn-defeat" id="retryBtn" type="button">Restart</button>
             <button class="btn btn-secondary" id="gameOverSelectLevelBtn" type="button">Select Night</button>
-            <button class="btn btn-ghost" id="gameOverTitleBtn" type="button">Title Screen</button>
+            <button class="btn btn-ghost btn-small-muted" id="gameOverTitleBtn" type="button">Main Menu</button>
           </div>
         </div>
       </section>
