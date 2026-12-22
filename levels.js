@@ -21,9 +21,12 @@
    */
   const LEVEL_DEFS = [
     {
-      name: 'The Whispering Clearing',
+      name: 'The First Watch',
       nightNumber: 1,
       parSeconds: 65,
+      survivalSeconds: 65,
+      tutorialMode: true,
+      maxActiveTargets: 1,
       map: [
         'TTTTTTTTTTT,,TTTTTTTTTTT', // 0
         'T..........,,..........T', // 1
@@ -40,7 +43,7 @@
         'T..........,,..........T', // 12
         'TTTTTTTTTTTTTTTTTTTTTTTT'  // 13
       ],
-      playerSpawn: { col: 11.5, row: 8.2, aimAngle: -Math.PI * 0.5 },
+      playerSpawn: { col: 11.5, row: 8.2, aimAngle: -Math.PI },
       gate: { col: 11, row: 1, wTiles: 2, hTiles: 0.7 },
       campfire: { col: 11.5, row: 6.5 },
       props: [
@@ -56,8 +59,6 @@
         { col: 11.5, row: 10.8 }
       ],
       resources: [
-        { type: 'key', col: 18.5, row: 11.2 },
-        { type: 'key', col: 11.5, row: 2.8 },
         { type: 'wood', col: 8.2, row: 5.2 },
         { type: 'wood', col: 14.8, row: 8.2 },
         { type: 'wood', col: 6.5, row: 10.5 },
@@ -72,40 +73,20 @@
       enemies: [
         {
           type: 'stalker',
-          approach: 'NW',
-          initialDelay: 3.5,
-          waypoints: [
-            { col: 5.5, row: 2.3 }, { col: 8.8, row: 2.3 },
-            { col: 7.5, row: 4.8 }, { col: 5.5, row: 6.2 }
-          ]
-        },
-        {
-          type: 'stalker',
-          approach: 'E',
-          initialDelay: 7.0,
-          waypoints: [
-            { col: 20.8, row: 6.5 }, { col: 17.6, row: 6.5 },
-            { col: 17.6, row: 9.8 }, { col: 20.8, row: 9.8 }
-          ]
-        },
-        {
-          type: 'wisp',
-          approach: 'S',
-          initialDelay: 10.0,
-          waypoints: [
-            { col: 11.5, row: 11.5 }, { col: 14.5, row: 10.5 },
-            { col: 11.5, row: 9.8 }, { col: 8.5, row: 10.8 }
-          ]
-        },
-        {
-          type: 'wisp',
           approach: 'W',
-          initialDelay: 13.0,
+          initialDelay: 2.2,
+          speedScale: 0.85,
           waypoints: [
-            { col: 2.2, row: 4.2 }, { col: 5.2, row: 4.2 },
-            { col: 5.2, row: 8.8 }, { col: 2.2, row: 8.8 }
+            { col: 4.2, row: 6.5 }, { col: 7.2, row: 6.5 },
+            { col: 5.5, row: 5.5 }, { col: 5.5, row: 7.5 }
           ]
         }
+      ],
+      tutorialSpawns: [
+        { type: 'stalker', approach: 'W', col: 4.2, row: 6.5, speedScale: 0.82 },
+        { type: 'stalker', approach: 'E', col: 19.2, row: 6.5, speedScale: 0.88 },
+        { type: 'wisp',    approach: 'S', col: 11.5, row: 11.5, speedScale: 0.82 },
+        { type: 'stalker', approach: 'N', col: 11.5, row: 2.4, speedScale: 0.9 }
       ],
       hazards: [
         { type: 'briar', col: 5.5, row: 8.5, radius: 18 },
@@ -720,6 +701,14 @@
       seed: i * 2.1 + 0.4
     }));
 
+    const tutorialSpawns = (def.tutorialSpawns || []).map((s) => ({
+      type: s.type,
+      approach: s.approach,
+      x: s.col * TS + TS * 0.5,
+      y: s.row * TS + TS * 0.5,
+      speedScale: s.speedScale || 0.85
+    }));
+
     const backdropCanvas = buildBackdropCanvas(grid, def.gate, def.campfire);
     const grassTufts = buildGrassTufts(grid);
 
@@ -728,6 +717,10 @@
       roman: toRoman(nightIndex),
       name: cycle > 0 ? `${def.name} · Cycle ${cycle + 1}` : def.name,
       parSeconds: def.parSeconds,
+      survivalSeconds: cycle === 0 && def.survivalSeconds ? def.survivalSeconds : 0,
+      tutorialMode: cycle === 0 && Boolean(def.tutorialMode),
+      maxActiveTargets: def.maxActiveTargets || 0,
+      tutorialSpawns,
       cycle,
       grid,
       walls,

@@ -53,6 +53,7 @@
     let inventory = { wood: 0, fuel: 0, repair: 0 };
     let nightStartInventory = { wood: 0, fuel: 0, repair: 0 };
     let nearbyResource = null;
+    let tutorial = { step: 1, aimed: false, banished: 0, collected: 0, usedAtCamp: false, spawnIndex: 0, nextSpawnTimer: 0 };
     let score = 0;
     let nightStartScore = 0;
     let bestScore = loadBestScore();
@@ -192,6 +193,7 @@
       elapsedNight = 0;
       lastCampAlertTime = -10;
       nearbyResource = null;
+      tutorial = { step: 1, aimed: false, banished: 0, collected: 0, usedAtCamp: false, spawnIndex: 0, nextSpawnTimer: 0 };
       if (!keepScore) {
         score = 0;
         inventory = { wood: 0, fuel: 0, repair: 0 };
@@ -302,6 +304,7 @@
       const nearCamp = Boolean(
         level.campfire && player && C.dist(player.x, player.y, level.campfire.x, level.campfire.y) <= 80
       );
+      const survivalRemaining = level.survivalSeconds > 0 ? Math.max(0, level.survivalSeconds - elapsedNight) : null;
       ui.updateHUD({
         roman: level.roman,
         hp: player.hp,
@@ -322,10 +325,41 @@
         totalBraziers: counts.totalBraziers,
         keysCollected: counts.keysCollected,
         totalKeys: counts.totalKeys,
-        dawnProgress: getDawnProgress(),
+        survivalRemaining,
+        dawnProgress: level.survivalSeconds > 0 ? C.clamp(elapsedNight / level.survivalSeconds, 0, 1) : getDawnProgress(),
         score,
         bestScore
       });
+
+      if (mode === 'playing' && level.tutorialMode) {
+        const secsLeft = Math.max(0, Math.ceil(level.survivalSeconds - elapsedNight));
+        const mm = Math.floor(secsLeft / 60);
+        const ss = String(secsLeft % 60).padStart(2, '0');
+        if (tutorial.step === 1) {
+          ui.updateTutorial({
+            active: true,
+            kicker: 'STEP 1 OF 2 · FLASHLIGHT',
+            text: 'Move your mouse to aim the flashlight and banish the shadow approaching camp.',
+            checks: [
+              { label: 'Aim flashlight with Mouse', done: tutorial.aimed },
+              { label: `Protect camp (${Math.min(1, tutorial.banished)}/1 shadow)`, done: tutorial.banished >= 1 }
+            ]
+          });
+        } else {
+          ui.updateTutorial({
+            active: true,
+            kicker: 'STEP 2 OF 2 · CAMP SUPPLIES',
+            text: 'Collect Wood, Fuel, or Repair [E] around the obstacles, then press [E] at the campfire.',
+            checks: [
+              { label: 'Collect a supply [E]', done: tutorial.collected >= 1 },
+              { label: 'Use supply at campfire [E]', done: tutorial.usedAtCamp },
+              { label: `Survive timer (${mm}:${ss})`, done: secsLeft <= 0 }
+            ]
+          });
+        }
+      } else {
+        ui.updateTutorial(null);
+      }
     }
 
     function handleNightCleared() {
@@ -498,6 +532,7 @@
       res.collected = true;
       res.respawnTimer = res.type === 'wood' ? 28 : (res.type === 'fuel' ? 32 : 36);
       score += 35;
+      tutorial.collected++;
 
       if (res.type === 'wood') {
         inventory.wood++;
@@ -569,6 +604,7 @@
         return false;
       }
 
+      tutorial.usedAtCamp = true;
       syncHUD();
       return true;
     }
@@ -625,15 +661,53 @@
       syncHUD();
     }
 
+    function spawnNextTutorialTarget() {
+      if (!level || !level.tutorialSpawns || level.tutorialSpawns.length === 0) return;
+      tutorial.spawnIndex = (tutorial.spawnIndex + 1) % level.tutorialSpawns.length;
+      const spec = level.tutorialSpawns[tutorial.spawnIndex];
+      const e = NW.Enemies.createEnemy({
+        type: spec.type,
+        approach: spec.approach,
+        speedScale: spec.speedScale || 0.85,
+        initialDelay: 1.8,
+        waypoints: [
+          { x: spec.x, y: spec.y },
+          { x: spec.x + (spec.approach === 'W' ? 50 : spec.approach === 'E' ? -50 : 0), y: spec.y + (spec.approach === 'N' ? 40 : spec.approach === 'S' ? -40 : 0) }
+        ],
+        seed: tutorial.spawnIndex * 2.3 + 0.5
+      });
+      enemies = [e];
+      ui.showToast(`SHADOW APPROACHING FROM ${spec.approach}`, 2000);
+    }
+
     function updatePlaying(dt) {
       elapsedNight += dt;
 
-      // Central campfire fuel burn & flash timers
+      if (input.pointerActive && level.tutorialMode) {
+        tutorial.aimed = true;
+      }
+
+      // Level 1: complete automatically when player survives the required timer!
+      if (level.survivalSeconds > 0 && elapsedNight >= level.survivalSeconds) {
+        handleNightCleared();
+        return;
+      }
+
+      // Advance tutorial from Step 1 -> Step 2 once first shadow is banished (or after 26s)
+      if (level.tutorialMode && tutorial.step === 1 && (tutorial.banished >= 1 || elapsedNight >= 26)) {
+        tutorial.step = 2;
+        tutorial.nextSpawnTimer = 4.5;
+        ui.sound.play('gateOpen');
+        ui.showToast('STEP 2: GATHER & STOKE CAMP SUPPLIES [E]', 3200);
+      }
+
+      // Central campfire fuel burn & flash timers (extra gentle during Tutorial Step 1!)
       if (level.campfire) {
         const cf = level.campfire;
         if (cf.damageFlash > 0) cf.damageFlash = Math.max(0, cf.damageFlash - dt);
         if (cf.stokeFlash > 0) cf.stokeFlash = Math.max(0, cf.stokeFlash - dt);
-        cf.fuel = Math.max(0, cf.fuel - cf.burnRate * dt);
+        const burn = level.tutorialMode && tutorial.step === 1 ? 0.22 : cf.burnRate;
+        cf.fuel = Math.max(0, cf.fuel - burn * dt);
         if (cf.fuel <= 0) {
           handleGameOver('The central campfire ran out of fuel.');
           return;
@@ -782,27 +856,29 @@
         }
       }
 
-      // Check Timber Dawn Gate unlock
-      const counts = NW.Resources.getCounts(level.braziers, level.resources);
-      if (!level.gate.open && counts.litBraziers === counts.totalBraziers && counts.keysCollected === counts.totalKeys) {
-        level.gate.open = true;
-        ui.sound.play('gateOpen');
-        ui.showToast('DAWN GATE UNLOCKED — HEAD NORTH ↑', 3200);
-        shake(5, 0.25);
-        addParticles(level.gate.x + level.gate.w * 0.5, level.gate.y + level.gate.h * 0.5, 28, '#c5fff0', 40, 140, 0.4, 1.0);
-      } else if (justChangedObjective) {
-        const bLeft = counts.totalBraziers - counts.litBraziers;
-        const kLeft = counts.totalKeys - counts.keysCollected;
-        if (bLeft === 0 && kLeft > 0) {
-          ui.showToast(`ALL BRAZIERS LIT — ${kLeft} KEY${kLeft > 1 ? 'S' : ''} REMAIN`, 2200);
-        } else if (kLeft === 0 && bLeft > 0) {
-          ui.showToast(`ALL KEYS FOUND — LIGHT ${bLeft} BRAZIER${bLeft > 1 ? 'S' : ''}`, 2200);
+      // Check Timber Dawn Gate unlock (Nights 2+ use braziers + keys + Dawn Gate; Level 1 uses survival timer)
+      if (!level.survivalSeconds) {
+        const counts = NW.Resources.getCounts(level.braziers, level.resources);
+        if (!level.gate.open && counts.litBraziers === counts.totalBraziers && counts.keysCollected === counts.totalKeys) {
+          level.gate.open = true;
+          ui.sound.play('gateOpen');
+          ui.showToast('DAWN GATE UNLOCKED — HEAD NORTH ↑', 3200);
+          shake(5, 0.25);
+          addParticles(level.gate.x + level.gate.w * 0.5, level.gate.y + level.gate.h * 0.5, 28, '#c5fff0', 40, 140, 0.4, 1.0);
+        } else if (justChangedObjective) {
+          const bLeft = counts.totalBraziers - counts.litBraziers;
+          const kLeft = counts.totalKeys - counts.keysCollected;
+          if (bLeft === 0 && kLeft > 0) {
+            ui.showToast(`ALL BRAZIERS LIT — ${kLeft} KEY${kLeft > 1 ? 'S' : ''} REMAIN`, 2200);
+          } else if (kLeft === 0 && bLeft > 0) {
+            ui.showToast(`ALL KEYS FOUND — LIGHT ${bLeft} BRAZIER${bLeft > 1 ? 'S' : ''}`, 2200);
+          }
         }
-      }
 
-      if (level.gate.open && C.pointInRect(player.x, player.y, level.gate)) {
-        handleNightCleared();
-        return;
+        if (level.gate.open && C.pointInRect(player.x, player.y, level.gate)) {
+          handleNightCleared();
+          return;
+        }
       }
 
       for (let i = flares.length - 1; i >= 0; i--) {
@@ -831,6 +907,10 @@
 
         if (result.banishedNow) {
           score += e.spec.scoreValue;
+          tutorial.banished++;
+          if (level.tutorialMode) {
+            tutorial.nextSpawnTimer = 5.5;
+          }
           addParticles(e.x, e.y, 22, '#ffe59c', 45, 165, 0.25, 0.72);
           addFloatingText(e.x, e.y - 16, `+${e.spec.scoreValue} BANISHED`, '#ffe89c');
           ui.sound.play('banish');
@@ -934,6 +1014,15 @@
       }
 
       player.targetLocked = anyTargetInBeam;
+
+      // Level 1: gently spawn the next single target one at a time after a breather!
+      if (level.tutorialMode && enemies.every((en) => en.banished)) {
+        if (tutorial.nextSpawnTimer > 0) {
+          tutorial.nextSpawnTimer -= dt;
+        } else if (tutorial.step === 2) {
+          spawnNextTutorialTarget();
+        }
+      }
 
       // Pairwise solid target-vs-target separation so raiders don't stack together
       for (let i = 0; i < enemies.length; i++) {
@@ -1285,6 +1374,8 @@
         targetLocked: player.targetLocked
       } : null,
       gateOpen: level ? level.gate.open : false,
+      tutorialStep: level && level.tutorialMode ? tutorial.step : 0,
+      survivalRemaining: level && level.survivalSeconds > 0 ? Math.max(0, Math.round(level.survivalSeconds - elapsedNight)) : null,
       inventory: { ...inventory },
       campfire: level && level.campfire ? {
         hp: Math.round(level.campfire.hp),

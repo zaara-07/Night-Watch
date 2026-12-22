@@ -179,6 +179,10 @@
       woodCount: document.getElementById('woodCount'),
       fuelCount: document.getElementById('fuelCount'),
       repairCount: document.getElementById('repairCount'),
+      tutorialCard: document.getElementById('tutorialCard'),
+      tutKicker: document.getElementById('tutKicker'),
+      tutText: document.getElementById('tutText'),
+      tutChecks: document.getElementById('tutChecks'),
       brazierCount: document.getElementById('brazierCount'),
       keyCount: document.getElementById('keyCount'),
       clockDisplay: document.getElementById('clockDisplay'),
@@ -311,6 +315,21 @@
       if (map[mode]) map[mode].classList.add('visible');
       els.touchControls.classList.toggle('active', mode === 'playing');
       if (els.inventoryDock) els.inventoryDock.classList.toggle('active', mode === 'playing');
+      if (els.tutorialCard && mode !== 'playing') els.tutorialCard.classList.remove('active');
+    }
+
+    function updateTutorial(tut) {
+      if (!els.tutorialCard) return;
+      if (!tut || !tut.active) {
+        els.tutorialCard.classList.remove('active');
+        return;
+      }
+      els.tutorialCard.classList.add('active');
+      els.tutKicker.textContent = tut.kicker;
+      els.tutText.textContent = tut.text;
+      els.tutChecks.innerHTML = tut.checks.map((ch) => (
+        `<span class="tut-check${ch.done ? ' done' : ''}">${ch.label}</span>`
+      )).join('');
     }
 
     function showToast(text, durationMs) {
@@ -376,7 +395,14 @@
 
       els.brazierCount.textContent = `${snapshot.litBraziers} / ${snapshot.totalBraziers}`;
       els.keyCount.textContent = `${snapshot.keysCollected} / ${snapshot.totalKeys}`;
-      els.clockDisplay.textContent = formatClock(snapshot.dawnProgress);
+      if (snapshot.survivalRemaining !== null && snapshot.survivalRemaining !== undefined) {
+        const secs = Math.max(0, Math.ceil(snapshot.survivalRemaining));
+        const mm = Math.floor(secs / 60);
+        const ss = String(secs % 60).padStart(2, '0');
+        els.clockDisplay.textContent = `${mm}:${ss}`;
+      } else {
+        els.clockDisplay.textContent = formatClock(snapshot.dawnProgress);
+      }
       els.scoreDisplay.textContent = String(snapshot.score);
 
       if (snapshot.bestScore > 0) {
@@ -424,6 +450,7 @@
       setMode,
       showToast,
       updateHUD,
+      updateTutorial,
       showLevelComplete,
       showVictory,
       showGameOver,

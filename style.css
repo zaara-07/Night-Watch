@@ -353,6 +353,84 @@ html, body {
   transform: translate(-50%, 0);
 }
 
+/* ---------- Tutorial Instruction Card (Level 1) ---------- */
+.tutorial-card {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  max-width: 280px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(8, 16, 30, 0.88);
+  border: 1px solid var(--border-brass);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  display: none;
+  pointer-events: none;
+  z-index: 14;
+}
+
+.tutorial-card.active {
+  display: block;
+}
+
+.tut-kicker {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--amber-hot);
+  margin-bottom: 3px;
+}
+
+.tut-text {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text-main);
+  margin-bottom: 6px;
+}
+
+.tut-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tut-check {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tut-check.done {
+  color: #8cf0b8;
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+
+.tut-check::before {
+  content: '○';
+  font-size: 0.68rem;
+  color: var(--amber);
+}
+
+.tut-check.done::before {
+  content: '✓';
+  color: #8cf0b8;
+}
+
+@media (max-width: 780px) {
+  .tutorial-card {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    padding: 6px 9px;
+  }
+  .tut-text { font-size: 0.72rem; margin-bottom: 4px; }
+  .tut-checks { flex-direction: row; flex-wrap: wrap; gap: 6px 10px; }
+}
+
 /* ---------- Inventory Resource Dock ---------- */
 .inventory-dock {
   position: absolute;
