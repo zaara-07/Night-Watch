@@ -1,9 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#101520"/>
-  <path d="M24 16h16l3 6H21l3-6z" fill="#c99543"/>
-  <rect x="20" y="22" width="24" height="24" rx="4" fill="#232c3f" stroke="#d8a754" stroke-width="3"/>
-  <circle cx="32" cy="34" r="9" fill="#ffe29a"/>
-  <path d="M32 25c4 5 5 8 5 11a5 5 0 0 1-10 0c0-3 1-6 5-11z" fill="#ff9f38"/>
-  <rect x="18" y="46" width="28" height="5" rx="2" fill="#c99543"/>
-  <path d="M27 16v-4a5 5 0 0 1 10 0v4" fill="none" stroke="#d8a754" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <rect width="16" height="16" fill="#091326"/>
+  <!-- Logs -->
+  <rect x="3" y="12" width="10" height="2" fill="#6b4226"/>
+  <rect x="4" y="11" width="8" height="1" fill="#8c5732"/>
+  <rect x="2" y="13" width="2" height="1" fill="#4e2e1a"/>
+  <rect x="12" y="13" width="2" height="1" fill="#4e2e1a"/>
+  <!-- Outer flame -->
+  <rect x="6" y="3" width="2" height="2" fill="#ff731d"/>
+  <rect x="5" y="5" width="6" height="2" fill="#ff731d"/>
+  <rect x="4" y="7" width="8" height="4" fill="#ff8f24"/>
+  <!-- Inner flame -->
+  <rect x="6" y="6" width="3" height="2" fill="#ffd25a"/>
+  <rect x="5" y="8" width="6" height="3" fill="#ffd25a"/>
+  <rect x="7" y="9" width="2" height="2" fill="#fff4bd"/>
+  <!-- Sparks -->
+  <rect x="10" y="2" width="1" height="1" fill="#ffe28a"/>
+  <rect x="4" y="3" width="1" height="1" fill="#ff9f38"/>
 </svg>

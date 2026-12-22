@@ -4,6 +4,10 @@
   const C = NW.Collision;
   const BEST_SCORE_KEY = 'nightwatch_best_score_v1';
 
+  // Crisp native pixel-art resolution (24x14 tiles @ 20x20 art pixels = 480x280, scaled 2x!)
+  const PIX_W = C.WORLD_W / 2;
+  const PIX_H = C.WORLD_H / 2;
+
   function loadBestScore() {
     try {
       return parseInt(localStorage.getItem(BEST_SCORE_KEY) || '0', 10) || 0;
@@ -26,6 +30,13 @@
     const ctx = canvas.getContext('2d');
     const lighting = NW.Lighting.createLightingEngine();
 
+    // Offscreen native 480x280 pixel-art render target
+    const pixelCanvas = document.createElement('canvas');
+    pixelCanvas.width = PIX_W;
+    pixelCanvas.height = PIX_H;
+    const pctx = pixelCanvas.getContext('2d');
+    pctx.imageSmoothingEnabled = false;
+
     let mode = 'title'; // title | playing | paused | levelComplete | victory | gameOver
     let currentNight = 1;
     let level = null;
@@ -33,6 +44,8 @@
     let enemies = [];
     let flares = [];
     let particles = [];
+    let smoke = [];
+    let mist = [];
     let floatingTexts = [];
     let fireflies = [];
 
@@ -41,6 +54,7 @@
     let bestScore = loadBestScore();
     let elapsedNight = 0;
     let totalTime = 0;
+    let footstepTimer = 0;
     let shakeTime = 0;
     let shakeIntensity = 0;
     let lastFrameTime = performance.now();
@@ -69,17 +83,27 @@
       }
     });
 
-    // ---- Ambient Fireflies ----
-    function spawnFireflies() {
+    function spawnAmbientFX() {
       fireflies = [];
-      for (let i = 0; i < 22; i++) {
+      for (let i = 0; i < 24; i++) {
         fireflies.push({
           x: 60 + Math.random() * (C.WORLD_W - 120),
           y: 60 + Math.random() * (C.WORLD_H - 120),
           vx: (Math.random() - 0.5) * 14,
           vy: (Math.random() - 0.5) * 14,
           phase: Math.random() * Math.PI * 2,
-          size: 1.2 + Math.random() * 1.4
+          cool: Math.random() > 0.65
+        });
+      }
+      mist = [];
+      for (let i = 0; i < 8; i++) {
+        mist.push({
+          x: Math.random() * PIX_W,
+          y: 35 + Math.random() * (PIX_H - 70),
+          w: 26 + Math.floor(Math.random() * 24),
+          h: 5 + Math.floor(Math.random() * 4),
+          vx: 3 + Math.random() * 4,
+          alpha: 0.04 + Math.random() * 0.04
         });
       }
     }
@@ -94,7 +118,7 @@
           vx: Math.cos(a) * sp,
           vy: Math.sin(a) * sp,
           color,
-          size: 1.8 + Math.random() * 2.6,
+          size: Math.random() > 0.55 ? 2 : 1,
           age: 0,
           life: lifeMin + Math.random() * (lifeMax - lifeMin)
         });
@@ -106,7 +130,7 @@
         x,
         y,
         text,
-        color: color || '#ffe29a',
+        color: color || '#ffe294',
         age: 0,
         life: 1.05
       });
@@ -117,7 +141,7 @@
       shakeTime = Math.max(shakeTime, duration);
     }
 
-    // ---- Responsive Canvas Sizing (HiDPI crisp single-screen fit) ----
+    // ---- Responsive Canvas Sizing ----
     function resizeCanvas() {
       const rect = stage.getBoundingClientRect();
       const pad = window.innerWidth <= 780 ? 12 : 20;
@@ -132,12 +156,12 @@
         cssW = cssH * aspect;
       }
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.style.width = `${Math.floor(cssW)}px`;
       canvas.style.height = `${Math.floor(cssH)}px`;
-      canvas.width = Math.floor(C.WORLD_W * dpr);
-      canvas.height = Math.floor(C.WORLD_H * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Crisp 960x560 display backing; pixelCanvas (480x280) blits at exact 2x nearest-neighbor!
+      canvas.width = C.WORLD_W;
+      canvas.height = C.WORLD_H;
+      ctx.imageSmoothingEnabled = false;
     }
 
     function screenToWorld(clientX, clientY) {
@@ -157,17 +181,17 @@
       enemies = level.enemies.map((def) => NW.Enemies.createEnemy(def));
       flares = [];
       particles = [];
+      smoke = [];
       floatingTexts = [];
       elapsedNight = 0;
-      if (!keepScore) {
-        score = 0;
-      }
-      spawnFireflies();
+      if (!keepScore) score = 0;
+      spawnAmbientFX();
       syncHUD();
     }
 
     function startNewGame() {
       score = 0;
+      nightStartScore = 0;
       startNight(1, false);
     }
 
@@ -187,8 +211,6 @@
 
     function returnToTitle() {
       loadNightState(1, false);
-      // Light first brazier gently on the title scene for cozy ambiance
-      if (level.braziers[0]) level.braziers[0].lit = true;
       mode = 'title';
       ui.setMode('title');
       syncHUD();
@@ -225,7 +247,6 @@
         duration: 1.05
       });
 
-      // Stun and knock back every enemy within range!
       let stunnedCount = 0;
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
@@ -241,7 +262,7 @@
         }
       }
 
-      addParticles(player.x, player.y, 26, '#ffe59c', 60, 210, 0.35, 0.85);
+      addParticles(player.x, player.y, 28, '#ffe59c', 65, 220, 0.35, 0.85);
       addFloatingText(
         player.x,
         player.y - 18,
@@ -332,34 +353,80 @@
       syncHUD();
     }
 
-    // ---- Simulation Update ----
+    // ---- Ambient & Pixel FX Simulation ----
     function updateAmbient(dt) {
       for (let i = 0; i < fireflies.length; i++) {
         const f = fireflies[i];
-        f.phase += dt * 2.4;
+        f.phase += dt * 2.5;
         f.x += (f.vx + Math.sin(f.phase * 0.7) * 8) * dt;
         f.y += (f.vy + Math.cos(f.phase * 0.6) * 8) * dt;
-        if (f.x < 40) f.vx = Math.abs(f.vx);
-        if (f.x > C.WORLD_W - 40) f.vx = -Math.abs(f.vx);
-        if (f.y < 40) f.vy = Math.abs(f.vy);
-        if (f.y > C.WORLD_H - 40) f.vy = -Math.abs(f.vy);
+        if (f.x < 44) f.vx = Math.abs(f.vx);
+        if (f.x > C.WORLD_W - 44) f.vx = -Math.abs(f.vx);
+        if (f.y < 44) f.vy = Math.abs(f.vy);
+        if (f.y > C.WORLD_H - 44) f.vy = -Math.abs(f.vy);
       }
 
-      // Embers rising from lit braziers
+      for (let i = 0; i < mist.length; i++) {
+        const m = mist[i];
+        m.x += m.vx * dt;
+        if (m.x > PIX_W + 10) m.x = -m.w - 10;
+      }
+
+      // Roaring central campfire embers & rising smoke puffs!
+      if (level.campfire) {
+        const cf = level.campfire;
+        if (Math.random() < dt * 16) {
+          particles.push({
+            x: cf.x + (Math.random() - 0.5) * 18,
+            y: cf.y - 6,
+            vx: (Math.random() - 0.5) * 26,
+            vy: -28 - Math.random() * 44,
+            color: Math.random() > 0.45 ? '#ffc447' : '#ff7722',
+            size: Math.random() > 0.65 ? 2 : 1,
+            age: 0,
+            life: 0.65 + Math.random() * 0.7
+          });
+        }
+        if (Math.random() < dt * 5.2) {
+          smoke.push({
+            x: cf.x * 0.5 + (Math.random() - 0.5) * 5,
+            y: cf.y * 0.5 - 9,
+            vx: 2 + Math.random() * 4,
+            vy: -11 - Math.random() * 7,
+            size: 3 + Math.floor(Math.random() * 2),
+            age: 0,
+            life: 1.5 + Math.random() * 1.1
+          });
+        }
+      }
+
+      // Embers from lit trail braziers
       for (let i = 0; i < level.braziers.length; i++) {
         const b = level.braziers[i];
-        if (b.lit && Math.random() < dt * 8.5) {
+        if (b.lit && Math.random() < dt * 9) {
           particles.push({
             x: b.x + (Math.random() - 0.5) * 10,
             y: b.y - 4,
             vx: (Math.random() - 0.5) * 18,
             vy: -22 - Math.random() * 28,
-            color: Math.random() > 0.4 ? '#ffbe55' : '#ff7b33',
-            size: 1.4 + Math.random() * 1.8,
+            color: Math.random() > 0.4 ? '#ffbe55' : '#ff7722',
+            size: 1,
             age: 0,
-            life: 0.6 + Math.random() * 0.6
+            life: 0.55 + Math.random() * 0.55
           });
         }
+      }
+
+      for (let i = smoke.length - 1; i >= 0; i--) {
+        const s = smoke[i];
+        s.age += dt;
+        if (s.age >= s.life) {
+          smoke.splice(i, 1);
+          continue;
+        }
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        if (s.age > s.life * 0.5) s.size = Math.min(7, s.size + dt * 2.5);
       }
 
       for (let i = particles.length - 1; i >= 0; i--) {
@@ -371,8 +438,8 @@
         }
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.vx *= Math.pow(0.18, dt);
-        p.vy *= Math.pow(0.18, dt);
+        p.vx *= Math.pow(0.28, dt);
+        p.vy *= Math.pow(0.35, dt);
       }
 
       for (let i = floatingTexts.length - 1; i >= 0; i--) {
@@ -386,32 +453,51 @@
     function updatePlaying(dt) {
       elapsedNight += dt;
 
-      // Check if player stands inside any lit brazier sanctuary
-      let inLitBrazier = false;
+      // Central campfire & lit braziers both act as warm sanctuaries!
+      let inWarmSanctuary = false;
+      if (level.campfire && C.dist(player.x, player.y, level.campfire.x, level.campfire.y) < 118) {
+        inWarmSanctuary = true;
+      }
       for (let i = 0; i < level.braziers.length; i++) {
         const b = level.braziers[i];
-        const d = C.dist(player.x, player.y, b.x, b.y);
-        if (b.lit && d < 96) {
-          inLitBrazier = true;
+        if (b.lit && C.dist(player.x, player.y, b.x, b.y) < 96) {
+          inWarmSanctuary = true;
         }
       }
 
-      player.update(dt, input, level.walls, inLitBrazier);
+      player.update(dt, input, level.walls, inWarmSanctuary);
 
-      // Update braziers lighting progress
+      // Subtle pixel boot dust puffs when moving
+      if (player.moving) {
+        footstepTimer += dt * (player.sprinting ? 1.8 : 1.0);
+        if (footstepTimer > 0.22) {
+          footstepTimer = 0;
+          particles.push({
+            x: player.x + (Math.random() - 0.5) * 6,
+            y: player.y + 8,
+            vx: (Math.random() - 0.5) * 14,
+            vy: -4 - Math.random() * 8,
+            color: '#5b6f8a',
+            size: 1,
+            age: 0,
+            life: 0.35
+          });
+        }
+      }
+
+      // Update trail brazier lighting progress
       let justChangedObjective = false;
       for (let i = 0; i < level.braziers.length; i++) {
         const b = level.braziers[i];
         if (b.lit) continue;
-        const d = C.dist(player.x, player.y, b.x, b.y);
-        if (d <= b.interactRadius) {
+        if (C.dist(player.x, player.y, b.x, b.y) <= b.interactRadius) {
           b.progress = Math.min(1, b.progress + dt * 1.45);
           if (b.progress >= 1) {
             b.lit = true;
             score += 150;
             player.oil = Math.min(player.maxOil, player.oil + 12);
-            addParticles(b.x, b.y, 24, '#ffd478', 40, 150, 0.35, 0.9);
-            addFloatingText(b.x, b.y - 22, '+150 LIT!', '#ffe29a');
+            addParticles(b.x, b.y, 26, '#ffd478', 40, 155, 0.35, 0.9);
+            addFloatingText(b.x, b.y - 22, '+150 LIT!', '#ffe294');
             shake(4.5, 0.18);
             ui.sound.play('ignite');
             justChangedObjective = true;
@@ -432,7 +518,7 @@
             score += 50;
             ui.sound.play('oil');
             addParticles(res.x, res.y, 12, '#ffca6b', 25, 85, 0.25, 0.55);
-            addFloatingText(res.x, res.y - 14, '+OIL', '#ffe29a');
+            addFloatingText(res.x, res.y - 14, '+OIL', '#ffe294');
           } else if (res.type === 'key') {
             score += 200;
             ui.sound.play('key');
@@ -459,7 +545,7 @@
         }
       }
 
-      // Check Dawn Gate unlock
+      // Check Timber Dawn Gate unlock
       const counts = NW.Resources.getCounts(level.braziers, level.resources);
       if (!level.gate.open && counts.litBraziers === counts.totalBraziers && counts.keysCollected === counts.totalKeys) {
         level.gate.open = true;
@@ -477,13 +563,11 @@
         }
       }
 
-      // Check win condition at open Dawn Gate
       if (level.gate.open && C.pointInRect(player.x, player.y, level.gate)) {
         handleNightCleared();
         return;
       }
 
-      // Active flare pulse rings
       for (let i = flares.length - 1; i >= 0; i--) {
         const f = flares[i];
         f.age += dt;
@@ -492,7 +576,6 @@
         if (f.age >= f.duration) flares.splice(i, 1);
       }
 
-      // Update enemies
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
         const result = e.update(dt, player, level, level.braziers, totalTime);
@@ -502,7 +585,6 @@
         if (result.hitPlayer && player.invulnTimer <= 0) {
           player.hp -= 1;
           player.invulnTimer = 1.6;
-          // Knock enemy & player slightly apart
           const dx = player.x - e.x;
           const dy = player.y - e.y;
           const d = Math.hypot(dx, dy) || 1;
@@ -518,15 +600,14 @@
           ui.sound.play('damage');
 
           if (player.hp <= 0) {
-            handleGameOver('A shadow creature claimed the watchman.');
+            handleGameOver('A forest spirit claimed the watchman.');
             return;
           }
         }
       }
 
-      // Soft warning if lantern runs dry
       if (player.oil <= 0.01 && Math.floor(totalTime * 1.5) !== Math.floor((totalTime - dt) * 1.5)) {
-        addFloatingText(player.x, player.y - 20, 'OUT OF OIL!', '#ff9666');
+        addFloatingText(player.x, player.y - 20, 'RETURN TO CAMPFIRE!', '#ff9b54');
       }
 
       if (shakeTime > 0) {
@@ -539,7 +620,6 @@
     }
 
     function updateTitle(dt) {
-      // Gentle living courtyard preview behind the title screen
       for (let i = 0; i < enemies.length; i++) {
         enemies[i].update(dt, {
           x: -999,
@@ -554,52 +634,63 @@
           getLanternRange: () => 0
         }, level, level.braziers, totalTime);
       }
-      // Subtle lantern breathing sway on title screen
-      player.aimAngle = -Math.PI * 0.35 + Math.sin(totalTime * 0.65) * 0.42;
+      player.aimAngle = -Math.PI * 0.5 + Math.sin(totalTime * 0.75) * 0.5;
       updateAmbient(dt);
     }
 
-    // ---- Render ----
+    // ---- Crisp Pixel-Art Render Pass ----
     function render() {
-      ctx.save();
+      pctx.save();
+      pctx.setTransform(1, 0, 0, 1, 0, 0);
+      pctx.imageSmoothingEnabled = false;
 
-      if (shakeTime > 0 && shakeIntensity > 0) {
-        const sx = (Math.random() - 0.5) * shakeIntensity * 2;
-        const sy = (Math.random() - 0.5) * shakeIntensity * 2;
-        ctx.translate(sx, sy);
+      // 1. Static pixel-art forest, trees, rocks, fences, dirt trails & sky stars
+      pctx.drawImage(level.backdropCanvas, 0, 0);
+
+      // 2. Animated swaying pixel grass blades
+      NW.Resources.drawGrassTufts(pctx, level.grassTufts, totalTime);
+
+      // 3. Timber Dawn Gate threshold
+      NW.Resources.drawGate(pctx, level.gate, totalTime);
+
+      // 4. Campsite props (tent, log benches, woodpile, supply crate) & central Campfire
+      NW.Resources.drawProps(pctx, level.props);
+      NW.Resources.drawCampfire(pctx, level.campfire, totalTime);
+
+      // 5. Collectibles & trail braziers
+      NW.Resources.drawResources(pctx, level.resources, totalTime);
+      NW.Resources.drawBraziers(pctx, level.braziers, totalTime, mode === 'playing' ? player : null);
+
+      // 6. Enemy bodies & Watchman player sprite (depth-sorted cleanly by Y!)
+      const drawList = enemies.map((e) => ({ y: e.y, draw: () => e.drawBody(pctx, totalTime) }));
+      drawList.push({ y: player.y, draw: () => player.draw(pctx, totalTime) });
+      drawList.sort((a, b) => a.y - b.y);
+      for (let i = 0; i < drawList.length; i++) {
+        drawList[i].draw();
       }
 
-      // 1. Static stone courtyard backdrop
-      ctx.drawImage(level.backdropCanvas, 0, 0);
-
-      // 2. Dawn Gate threshold
-      NW.Resources.drawGate(ctx, level.gate, totalTime);
-
-      // 3. Collectibles & Braziers
-      NW.Resources.drawResources(ctx, level.resources, totalTime);
-      NW.Resources.drawBraziers(ctx, level.braziers, totalTime, mode === 'playing' ? player : null);
-
-      // 4. Enemy bodies (lit naturally underneath the darkness mask)
-      for (let i = 0; i < enemies.length; i++) {
-        enemies[i].drawBody(ctx, totalTime);
+      // 7. Rising campfire smoke puffs (subtle pixel circles)
+      for (let i = 0; i < smoke.length; i++) {
+        const s = smoke[i];
+        const a = C.clamp(1 - s.age / s.life, 0, 1) * 0.34;
+        pctx.fillStyle = `rgba(92, 108, 138, ${a.toFixed(3)})`;
+        const sz = Math.round(s.size);
+        pctx.fillRect(Math.floor(s.x - sz * 0.5), Math.floor(s.y - sz * 0.5), sz, sz);
       }
 
-      // 5. Player Watchman
-      player.draw(ctx, totalTime);
-
-      // 6. Active Flare expanding shockwave ring
+      // 8. Expanding pixel flare shockwave ring
       for (let i = 0; i < flares.length; i++) {
         const f = flares[i];
         const alpha = C.clamp(1 - f.age / f.duration, 0, 1);
-        ctx.strokeStyle = `rgba(255, 232, 165, ${(alpha * 0.9).toFixed(3)})`;
-        ctx.lineWidth = 4 * alpha + 1;
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
-        ctx.stroke();
+        pctx.strokeStyle = `rgba(255, 232, 155, ${(alpha * 0.92).toFixed(3)})`;
+        pctx.lineWidth = Math.max(1, Math.round(2 * alpha));
+        pctx.beginPath();
+        pctx.arc(Math.round(f.x * 0.5), Math.round(f.y * 0.5), Math.round(f.radius * 0.5), 0, Math.PI * 2);
+        pctx.stroke();
       }
 
-      // 7. Dynamic Lighting & Raycast Shadows
-      lighting.render(ctx, {
+      // 9. Dark-blue night darkness + warm orange campfire lighting + raycast shadows
+      lighting.render(pctx, {
         mode,
         player,
         level,
@@ -611,50 +702,74 @@
         dawnProgress: getDawnProgress()
       });
 
-      // 8. Menacing Eye Glints (visible through darkness for thrilling stealth!)
-      for (let i = 0; i < enemies.length; i++) {
-        enemies[i].drawEyes(ctx, totalTime);
+      // 10. Subtle drifting night mist wisps
+      for (let i = 0; i < mist.length; i++) {
+        const m = mist[i];
+        pctx.fillStyle = `rgba(110, 152, 206, ${m.alpha.toFixed(3)})`;
+        pctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.w, m.h);
       }
 
-      // 9. Ambient Fireflies & Embers (drawn on top so they glow crisply!)
+      // 11. Glowing pixel eyes visible through dark blue forest shadows
+      for (let i = 0; i < enemies.length; i++) {
+        enemies[i].drawEyes(pctx, totalTime);
+      }
+
+      // 12. Twinkling pixel fireflies & rising orange campfire sparks (glow brightly on top!)
       for (let i = 0; i < fireflies.length; i++) {
         const f = fireflies[i];
-        const a = 0.25 + Math.sin(f.phase) * 0.25;
-        ctx.fillStyle = `rgba(255, 232, 155, ${a.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2);
-        ctx.fill();
+        const on = Math.sin(f.phase) > -0.15;
+        if (!on) continue;
+        pctx.fillStyle = f.cool ? '#9ef5e8' : '#ffe88a';
+        pctx.fillRect(Math.floor(f.x * 0.5), Math.floor(f.y * 0.5), 1, 1);
       }
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         const a = C.clamp(1 - p.age / p.life, 0, 1);
-        ctx.globalAlpha = a;
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * (0.5 + 0.5 * a), 0, Math.PI * 2);
-        ctx.fill();
+        pctx.globalAlpha = a;
+        pctx.fillStyle = p.color;
+        pctx.fillRect(Math.floor(p.x * 0.5), Math.floor(p.y * 0.5), p.size, p.size);
       }
-      ctx.globalAlpha = 1;
+      pctx.globalAlpha = 1;
+      pctx.restore();
 
-      // 10. Floating diegetic popups
-      ctx.font = 'bold 12px "Segoe UI", system-ui, sans-serif';
+      // Blit 480x280 pixel buffer onto 960x560 canvas with exact 2x nearest-neighbor scaling!
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, C.WORLD_W, C.WORLD_H);
+      if (shakeTime > 0 && shakeIntensity > 0) {
+        const sx = Math.round((Math.random() - 0.5) * shakeIntensity * 2);
+        const sy = Math.round((Math.random() - 0.5) * shakeIntensity * 2);
+        ctx.translate(sx, sy);
+      }
+      ctx.drawImage(pixelCanvas, 0, 0, PIX_W, PIX_H, 0, 0, C.WORLD_W, C.WORLD_H);
+
+      // Subtle cool-blue outer vignette
+      const vig = ctx.createRadialGradient(
+        C.WORLD_W * 0.5, C.WORLD_H * 0.5, C.WORLD_H * 0.36,
+        C.WORLD_W * 0.5, C.WORLD_H * 0.5, C.WORLD_W * 0.65
+      );
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(4, 9, 22, 0.38)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, C.WORLD_W, C.WORLD_H);
+
+      // Crisp readable floating popups on top
+      ctx.font = 'bold 13px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       for (let i = 0; i < floatingTexts.length; i++) {
         const ft = floatingTexts[i];
         const a = C.clamp(1 - ft.age / ft.life, 0, 1);
         ctx.globalAlpha = a;
-        ctx.fillStyle = 'rgba(0,0,0,0.65)';
+        ctx.fillStyle = 'rgba(4, 9, 20, 0.8)';
         ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
         ctx.fillStyle = ft.color;
         ctx.fillText(ft.text, ft.x, ft.y);
       }
       ctx.globalAlpha = 1;
-
       ctx.restore();
     }
 
-    // ---- Main Loop ----
     function tick(now) {
       const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
       lastFrameTime = now;
@@ -665,14 +780,13 @@
       } else if (mode === 'title') {
         updateTitle(dt);
       } else {
-        updateAmbient(dt * 0.25);
+        updateAmbient(dt * 0.3);
       }
 
       render();
       requestAnimationFrame(tick);
     }
 
-    // ---- Input Events ----
     function handleKey(e, isDown) {
       const code = e.code;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
@@ -728,7 +842,6 @@
 
     window.addEventListener('resize', resizeCanvas);
 
-    // Debug/inspection accessor
     NW.getState = () => ({
       mode,
       currentNight,
@@ -739,7 +852,6 @@
       counts: level ? NW.Resources.getCounts(level.braziers, level.resources) : null
     });
 
-    // Boot
     resizeCanvas();
     returnToTitle();
     lastFrameTime = performance.now();

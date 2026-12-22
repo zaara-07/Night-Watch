@@ -1,10 +1,8 @@
 # Night Watch — Assets
 
-This folder holds visual assets used directly by `index.html`:
+This folder holds pixel-art SVG assets used directly by `index.html`:
 
-- `favicon.svg` — Brass watchman lantern browser icon.
-- `emblem.svg` — Lantern emblem rendered on the title screen overlay.
+- `favicon.svg` — Pixel-art campfire browser icon.
+- `emblem.svg` — Pixel-art night forest campfire medallion shown on the title screen overlay.
 
-All courtyard floor tiles, stone walls, moss, shadows, lantern beams, particles, and character animations are rendered procedurally onto offscreen HTML5 Canvas surfaces so the project loads instantaneously with zero external dependencies and runs directly from `file://` or any static web server.
-
-To swap in custom raster sprites or audio files later, place them in this directory and reference them via relative `assets/...` paths.
+All pine trees, swaying grass tufts, dirt forest paths, wooden split-rail fences, mossy rocks, central campsite props (canvas tent, log benches, woodpile, supply crate, roaring campfire), watchman/creature sprites, and lighting effects are rendered procedurally onto a crisp `480×280` pixel-art HTML5 Canvas scaled cleanly `2×` with nearest-neighbor rendering (`image-rendering: pixelated`) so the project runs directly from `file://` or any static web server.

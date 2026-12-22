@@ -4,11 +4,16 @@
   const C = NW.Collision;
 
   const ITEM_COLORS = {
-    oil: { core: '#ffe29a', mid: '#f29f38', glow: 'rgba(247, 173, 66, 0.45)' },
-    key: { core: '#e3fffb', mid: '#62c7be', glow: 'rgba(98, 199, 190, 0.52)' },
-    flare: { core: '#fff5cc', mid: '#ff7b47', glow: 'rgba(255, 130, 68, 0.5)' },
-    elixir: { core: '#ffd9df', mid: '#e0525c', glow: 'rgba(224, 82, 92, 0.5)' }
+    oil: { core: '#fff0a8', mid: '#ff9c38', glow: 'rgba(255, 156, 56, 0.36)' },
+    key: { core: '#dcfff9', mid: '#56d1c6', glow: 'rgba(86, 209, 198, 0.42)' },
+    flare: { core: '#fff2bf', mid: '#ff6f3c', glow: 'rgba(255, 118, 56, 0.42)' },
+    elixir: { core: '#ffd6dd', mid: '#e04f5f', glow: 'rgba(224, 79, 95, 0.42)' }
   };
+
+  function px(ctx, x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h));
+  }
 
   function getCounts(braziers, resources) {
     let litBraziers = 0;
@@ -32,86 +37,215 @@
   }
 
   /**
-   * Draws all courtyard braziers (unlit cold stone bowl vs blazing amber flame).
+   * Animated pixel-art swaying grass tufts scattered across the forest floor.
+   * Drawn in 480x280 native pixel space!
+   */
+  function drawGrassTufts(ctx, tufts, time) {
+    for (let i = 0; i < tufts.length; i++) {
+      const t = tufts[i];
+      const gx = Math.floor(t.x * 0.5);
+      const gy = Math.floor(t.y * 0.5);
+      const sway = Math.round(Math.sin(time * 2.1 + t.phase) * 0.8);
+      px(ctx, gx, gy, 1, 2, '#1d445c');
+      px(ctx, gx + sway, gy - 1, 1, 1, t.tall ? '#2f6a7a' : '#26586b');
+      px(ctx, gx + 2, gy, 1, 2, '#16354a');
+      if (t.tall) {
+        px(ctx, gx + 2 + sway, gy - 1, 1, 1, '#26586b');
+      }
+    }
+  }
+
+  /**
+   * Draws pixel-art campsite props (tent, log benches, woodpile, supply crate).
+   * Coordinates passed in 480x280 native pixel space (halved from 960x560 world).
+   */
+  function drawProps(ctx, props) {
+    if (!props) return;
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i];
+      const x = Math.floor(p.x * 0.5);
+      const y = Math.floor(p.y * 0.5);
+
+      if (p.type === 'tent') {
+        // Ground shadow
+        px(ctx, x - 14, y + 6, 29, 5, '#191418');
+        // Back sloping tent canvas (cool shadow blue-brown)
+        px(ctx, x - 12, y - 8, 24, 15, '#4c3e3a');
+        px(ctx, x - 10, y - 11, 20, 4, '#5e4b42');
+        px(ctx, x - 7, y - 13, 14, 3, '#7a5f4c');
+        // Warm orange sunlit-by-fire front canvas side
+        px(ctx, x - 2, y - 11, 12, 18, '#a66d46');
+        px(ctx, x - 1, y - 12, 9, 4, '#c78752');
+        px(ctx, x + 2, y - 9, 8, 15, '#8c5a3b');
+        // Tent ridgepole beam
+        px(ctx, x - 11, y - 12, 22, 2, '#3d281c');
+        px(ctx, x - 10, y - 12, 20, 1, '#754d34');
+        // Open dark triangular door flap + tiny warm blanket inside
+        px(ctx, x - 2, y - 4, 8, 11, '#261b1b');
+        px(ctx, x - 1, y - 7, 6, 4, '#261b1b');
+        px(ctx, x + 0, y + 4, 4, 3, '#9c4c3c');
+        // Tied canvas flap accent
+        px(ctx, x + 6, y - 4, 3, 9, '#d6975c');
+        // Guy ropes & stakes
+        px(ctx, x - 14, y + 5, 2, 2, '#2d3b4f');
+        px(ctx, x + 12, y + 5, 2, 2, '#2d3b4f');
+      } else if (p.type === 'benchH') {
+        // Horizontal wooden log bench
+        px(ctx, x - 13, y + 3, 26, 3, '#1f1615');
+        px(ctx, x - 13, y - 2, 26, 6, '#593926');
+        px(ctx, x - 12, y - 2, 24, 2, '#8c5b38');
+        px(ctx, x - 12, y - 2, 20, 1, '#b0784c');
+        // Log cut ends
+        px(ctx, x - 14, y - 1, 2, 4, '#9c714e');
+        px(ctx, x + 12, y - 1, 2, 4, '#9c714e');
+      } else if (p.type === 'benchV') {
+        // Vertical wooden log bench
+        px(ctx, x - 3, y - 11, 7, 23, '#1f1615');
+        px(ctx, x - 3, y - 12, 6, 22, '#593926');
+        px(ctx, x - 1, y - 12, 3, 22, '#8c5b38');
+        px(ctx, x + 1, y - 11, 2, 20, '#b57b4e');
+        // Log cut ends
+        px(ctx, x - 2, y - 13, 4, 2, '#9c714e');
+        px(ctx, x - 2, y + 10, 4, 2, '#9c714e');
+      } else if (p.type === 'woodpile') {
+        // Stacked chopped firewood
+        px(ctx, x - 9, y + 4, 18, 4, '#1b1414');
+        // Bottom row logs
+        px(ctx, x - 8, y, 16, 5, '#4d3020');
+        px(ctx, x - 8, y, 4, 4, '#a67651');
+        px(ctx, x - 3, y, 4, 4, '#946543');
+        px(ctx, x + 2, y, 4, 4, '#a67651');
+        px(ctx, x + 6, y, 2, 4, '#7a5235');
+        // Top row logs
+        px(ctx, x - 6, y - 4, 12, 4, '#5e3c28');
+        px(ctx, x - 6, y - 4, 4, 4, '#ba885d');
+        px(ctx, x - 1, y - 4, 4, 4, '#a67651');
+        px(ctx, x + 3, y - 4, 3, 3, '#8f613e');
+      } else if (p.type === 'crate') {
+        // Supply crate with brass corner nails
+        px(ctx, x - 6, y + 5, 13, 3, '#1a1314');
+        px(ctx, x - 6, y - 6, 12, 12, '#473020');
+        px(ctx, x - 5, y - 5, 10, 10, '#734d32');
+        px(ctx, x - 5, y - 5, 10, 2, '#966844');
+        // Cross planks
+        px(ctx, x - 5, y - 1, 10, 2, '#593b25');
+        px(ctx, x - 1, y - 5, 2, 10, '#593b25');
+        // Corner studs
+        px(ctx, x - 5, y - 5, 1, 1, '#c9974c');
+        px(ctx, x + 4, y - 5, 1, 1, '#c9974c');
+        px(ctx, x - 5, y + 4, 1, 1, '#c9974c');
+        px(ctx, x + 4, y + 4, 1, 1, '#c9974c');
+      }
+    }
+  }
+
+  /**
+   * Draws the roaring central pixel-art Campfire (always lit!).
+   * Drawn in 480x280 native pixel space.
+   */
+  function drawCampfire(ctx, campfire, time) {
+    if (!campfire) return;
+    const x = Math.floor(campfire.x * 0.5);
+    const y = Math.floor(campfire.y * 0.5);
+    const frame = Math.floor(time * 9) % 4;
+
+    // Ground fire glow pool directly on dirt ring
+    px(ctx, x - 13, y - 9, 26, 18, '#542d1a');
+    px(ctx, x - 10, y - 7, 20, 14, '#7d3f1d');
+
+    // Ring of mossy rounded stones
+    const stones = [
+      [-9, -3], [-8, 3], [-4, 6], [2, 6], [6, 3],
+      [7, -3], [4, -7], [-2, -7], [-7, -6]
+    ];
+    for (let i = 0; i < stones.length; i++) {
+      const sx = x + stones[i][0];
+      const sy = y + stones[i][1];
+      px(ctx, sx, sy, 4, 3, '#2d394d');
+      px(ctx, sx, sy, 3, 2, '#5a6b82');
+      px(ctx, sx, sy, 2, 1, '#8498b3');
+    }
+
+    // Crossed wooden logs inside stone ring
+    px(ctx, x - 7, y - 1, 14, 3, '#5c341f');
+    px(ctx, x - 6, y - 1, 12, 1, '#8a502d');
+    px(ctx, x - 5, y - 3, 10, 6, '#3d2216');
+    px(ctx, x - 4, y + 1, 9, 2, '#754325');
+
+    // Glowing coal bed
+    px(ctx, x - 4, y - 1, 8, 4, '#b83718');
+    px(ctx, x - 3, y, 6, 2, '#ff6d1f');
+
+    // Animated chunky 3-layer pixel flame!
+    const hShift = frame === 1 ? -1 : (frame === 3 ? 1 : 0);
+    const tipH = frame % 2 === 0 ? 11 : 13;
+
+    // Outer deep orange-red flame
+    px(ctx, x - 5, y - 4, 10, 5, '#e8531a');
+    px(ctx, x - 4, y - 7, 8, 4, '#ff771c');
+    px(ctx, x - 2 + hShift, y - tipH, 4, 5, '#ff6a1c');
+    px(ctx, x - 1 + hShift, y - tipH - 2, 2, 2, '#ff8e2b');
+
+    // Mid bright amber flame
+    px(ctx, x - 3, y - 4, 6, 4, '#ffa82e');
+    px(ctx, x - 2, y - 7, 4, 4, '#ffc43d');
+    px(ctx, x - 1 + hShift, y - tipH + 2, 2, 3, '#ffd55a');
+
+    // White-gold hot core
+    px(ctx, x - 2, y - 3, 4, 3, '#fff0ad');
+    px(ctx, x - 1, y - 5, 2, 3, '#fff9d6');
+
+    // Tiny dancing pixel spark above fire
+    const sparkY = y - 13 - ((frame * 2) % 6);
+    px(ctx, x + (frame % 2 === 0 ? -3 : 3), sparkY, 1, 1, '#ffe58f');
+  }
+
+  /**
+   * Draws forest trail braziers (stone bowls / torches out in the woods).
    */
   function drawBraziers(ctx, braziers, time, player) {
     for (let i = 0; i < braziers.length; i++) {
       const b = braziers[i];
+      const x = Math.floor(b.x * 0.5);
+      const y = Math.floor(b.y * 0.5);
       const nearPlayer = player && C.dist(player.x, player.y, b.x, b.y) <= b.interactRadius + 24;
 
-      // Ground shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-      ctx.beginPath();
-      ctx.ellipse(b.x, b.y + 8, 17, 10, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Stone pedestal base
-      ctx.fillStyle = '#3c4558';
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 16, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = b.lit ? '#e5b25d' : '#657188';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      // Iron bowl rim
-      ctx.fillStyle = '#1b212e';
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 11.5, 0, Math.PI * 2);
-      ctx.fill();
+      // Shadow
+      px(ctx, x - 7, y + 3, 14, 5, '#0b1424');
+      // Stone pedestal
+      px(ctx, x - 6, y - 4, 12, 9, '#313f54');
+      px(ctx, x - 5, y - 5, 10, 9, '#4c5d75');
+      px(ctx, x - 5, y - 5, 8, 2, b.lit ? '#b58454' : '#71849e');
+      // Dark bowl
+      px(ctx, x - 4, y - 4, 8, 5, '#192130');
 
       if (b.lit) {
-        // Glowing ember bed + animated layered flames
-        const flick = Math.sin(time * 13 + b.seed) * 2.2;
-        const flickX = Math.cos(time * 9 + b.seed * 1.4) * 1.4;
-
-        ctx.fillStyle = '#a83c18';
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, 9, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#ff9830';
-        ctx.beginPath();
-        ctx.moveTo(b.x - 8, b.y + 2);
-        ctx.quadraticCurveTo(b.x - 5 + flickX, b.y - 10 - flick, b.x + flickX * 0.6, b.y - 15 - flick);
-        ctx.quadraticCurveTo(b.x + 6 + flickX, b.y - 9 - flick, b.x + 8, b.y + 2);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#ffe9a6';
-        ctx.beginPath();
-        ctx.moveTo(b.x - 4.5, b.y + 2);
-        ctx.quadraticCurveTo(b.x + flickX * 0.5, b.y - 8 - flick * 0.6, b.x + 4.5, b.y + 2);
-        ctx.closePath();
-        ctx.fill();
+        const f = Math.floor(time * 9 + b.seed) % 3;
+        px(ctx, x - 3, y - 4, 6, 3, '#d94818');
+        px(ctx, x - 3, y - 6, 6, 3, '#ff8824');
+        px(ctx, x - 2 + (f === 1 ? -1 : 0), y - 9 - (f % 2), 4, 4, '#ffb938');
+        px(ctx, x - 1, y - 7, 2, 4, '#fff2b0');
       } else {
-        // Cold ash + faint glowing ember cue
-        ctx.fillStyle = '#2d3340';
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, 7.5, 0, Math.PI * 2);
-        ctx.fill();
+        // Dim beckoning ember
+        px(ctx, x - 2, y - 2, 4, 2, '#2d3748');
+        const pulse = Math.sin(time * 4 + b.seed) > 0;
+        px(ctx, x - 1, y - 2, 2, 1, pulse ? '#ffad42' : '#9c5624');
 
-        const pulse = 0.35 + Math.sin(time * 3.8 + b.seed) * 0.2;
-        ctx.fillStyle = `rgba(247, 173, 66, ${pulse.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, 2.8, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Subtle ring indicator around unlit brazier
+        // Crisp dashed square/ring hint around unlit brazier
         ctx.strokeStyle = nearPlayer
-          ? 'rgba(255, 226, 154, 0.85)'
-          : `rgba(247, 183, 76, ${(0.22 + pulse * 0.35).toFixed(2)})`;
-        ctx.lineWidth = nearPlayer ? 2.2 : 1.3;
+          ? 'rgba(255, 226, 154, 0.92)'
+          : `rgba(255, 168, 66, ${(pulse ? 0.58 : 0.34).toFixed(2)})`;
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.arc(b.x, b.y, 22 + Math.sin(time * 4 + b.seed) * 2, 0, Math.PI * 2);
+        ctx.arc(x, y, 11, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Lighting progress arc when watchman stands close
+        // Charging arc when player lights it
         if (b.progress > 0.02) {
-          ctx.strokeStyle = '#ffe29a';
-          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#ffe59c';
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(b.x, b.y, 26, -Math.PI * 0.5, -Math.PI * 0.5 + b.progress * Math.PI * 2);
+          ctx.arc(x, y, 13, -Math.PI * 0.5, -Math.PI * 0.5 + b.progress * Math.PI * 2);
           ctx.stroke();
         }
       }
@@ -119,140 +253,96 @@
   }
 
   /**
-   * Draws the Dawn Gate threshold along the north archway.
+   * Draws the north timber Dawn Gate threshold.
    */
   function drawGate(ctx, gate, time) {
-    const cx = gate.x + gate.w * 0.5;
-    const cy = gate.y + gate.h * 0.5;
+    const x = Math.floor(gate.x * 0.5);
+    const y = Math.floor(gate.y * 0.5);
+    const w = Math.floor(gate.w * 0.5);
+    const h = Math.floor(gate.h * 0.5);
+    const cx = x + Math.floor(w * 0.5);
 
-    ctx.save();
     if (gate.open) {
-      const pulse = 0.65 + Math.sin(time * 4.2) * 0.22;
-      const g = ctx.createLinearGradient(gate.x, gate.y, gate.x, gate.y + gate.h + 18);
-      g.addColorStop(0, `rgba(176, 244, 224, ${(0.85 * pulse).toFixed(2)})`);
-      g.addColorStop(0.6, `rgba(255, 226, 154, ${(0.45 * pulse).toFixed(2)})`);
-      g.addColorStop(1, 'rgba(255, 226, 154, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(gate.x, gate.y - 4, gate.w, gate.h + 22);
-
-      ctx.strokeStyle = '#e8fff7';
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(gate.x + 2, gate.y, gate.w - 4, gate.h);
-
-      // Subtle chevron beckoning upward
-      const arrowY = cy + 6 + Math.sin(time * 5.2) * 3;
-      ctx.strokeStyle = '#fff5cf';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(cx - 10, arrowY + 5);
-      ctx.lineTo(cx, arrowY - 4);
-      ctx.lineTo(cx + 10, arrowY + 5);
-      ctx.stroke();
+      const pulse = Math.sin(time * 4.5) > 0;
+      px(ctx, x + 1, y, w - 2, h, pulse ? 'rgba(138, 248, 222, 0.62)' : 'rgba(182, 255, 232, 0.45)');
+      px(ctx, x + 1, y, w - 2, 1, '#e8fff7');
+      px(ctx, x + 1, y + h - 1, w - 2, 1, '#a6f2e2');
+      // Hanging arch lanterns glow bright gold-teal
+      px(ctx, x + 2, 4, 3, 4, '#fff2b0');
+      px(ctx, x + w - 5, 4, 3, 4, '#fff2b0');
+      // Little upward pixel chevron
+      const ay = y + Math.floor(h * 0.5) + (pulse ? -1 : 0);
+      px(ctx, cx, ay - 2, 1, 1, '#fff8d4');
+      px(ctx, cx - 1, ay - 1, 3, 1, '#fff8d4');
+      px(ctx, cx - 2, ay, 1, 1, '#fff8d4');
+      px(ctx, cx + 2, ay, 1, 1, '#fff8d4');
     } else {
-      ctx.fillStyle = 'rgba(18, 23, 34, 0.72)';
-      ctx.fillRect(gate.x + 2, gate.y, gate.w - 4, gate.h - 4);
-      ctx.strokeStyle = 'rgba(148, 168, 204, 0.45)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 4]);
-      ctx.strokeRect(gate.x + 2, gate.y, gate.w - 4, gate.h - 4);
-      ctx.setLineDash([]);
+      // Closed wooden bar gate
+      px(ctx, x + 1, y, w - 2, h - 2, 'rgba(14, 24, 42, 0.6)');
+      for (let bx = x + 4; bx < x + w - 2; bx += 5) {
+        px(ctx, bx, y, 2, h - 3, '#4f3a2e');
+      }
+      px(ctx, x + 1, y + 3, w - 2, 2, '#694c38');
     }
-    ctx.restore();
   }
 
   /**
-   * Draws floating collectible items (oil flasks, relic keys, flare canisters, health elixirs).
+   * Draws floating pixel-art pickups (oil flask, relic key, flare tube, vitality elixir).
    */
   function drawResources(ctx, resources, time) {
     for (let i = 0; i < resources.length; i++) {
       const res = resources[i];
       if (res.collected) continue;
 
+      const x = Math.floor(res.x * 0.5);
+      const bob = Math.round(Math.sin(time * 4 + res.seed) * 1.4);
+      const y = Math.floor(res.y * 0.5) + bob;
       const palette = ITEM_COLORS[res.type] || ITEM_COLORS.oil;
-      const bob = Math.sin(time * 3.8 + res.seed) * 3.2;
-      const y = res.y + bob;
 
-      // Ground halo
-      const halo = ctx.createRadialGradient(res.x, res.y, 2, res.x, res.y, 20);
-      halo.addColorStop(0, palette.glow);
-      halo.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = halo;
+      // Ground glow shadow
+      ctx.fillStyle = palette.glow;
       ctx.beginPath();
-      ctx.arc(res.x, res.y, 20, 0, Math.PI * 2);
+      ctx.arc(x, Math.floor(res.y * 0.5) + 3, 7, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.save();
-      ctx.translate(res.x, y);
-
       if (res.type === 'oil') {
-        // Amber oil flask
-        ctx.fillStyle = '#4e351e';
-        ctx.fillRect(-3, -11, 6, 4);
-        ctx.fillStyle = palette.mid;
-        ctx.beginPath();
-        ctx.arc(0, 1, 8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = palette.core;
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-        ctx.fillStyle = palette.core;
-        ctx.beginPath();
-        ctx.arc(-2.5, -1.5, 2.2, 0, Math.PI * 2);
-        ctx.fill();
+        // Pixel amber oil flask
+        px(ctx, x - 1, y - 5, 3, 2, '#5c3c24');
+        px(ctx, x - 3, y - 3, 7, 6, '#cc6b1d');
+        px(ctx, x - 2, y - 2, 5, 4, '#ffaa38');
+        px(ctx, x - 2, y - 2, 2, 2, '#fff0ad');
+        px(ctx, x - 3, y + 3, 7, 1, '#5e3015');
       } else if (res.type === 'key') {
-        // Ornate teal-silver watchman relic key
-        ctx.rotate(Math.sin(time * 2.4 + res.seed) * 0.18);
-        ctx.strokeStyle = palette.core;
-        ctx.fillStyle = palette.mid;
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.arc(-3, -4, 5.5, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(1, 0);
-        ctx.lineTo(8, 7);
-        ctx.moveTo(4, 3);
-        ctx.lineTo(1.5, 6);
-        ctx.moveTo(6.5, 5.5);
-        ctx.lineTo(4, 8.5);
-        ctx.stroke();
+        // Pixel teal-gold relic key
+        px(ctx, x - 4, y - 4, 4, 4, '#7bf2e7');
+        px(ctx, x - 3, y - 3, 2, 2, '#13283d');
+        px(ctx, x, y - 2, 5, 2, '#7bf2e7');
+        px(ctx, x + 2, y, 1, 2, '#56c2b8');
+        px(ctx, x + 4, y, 1, 3, '#56c2b8');
+        px(ctx, x - 4, y - 4, 2, 1, '#e8fffc');
       } else if (res.type === 'flare') {
-        // Brass flare tube
-        ctx.rotate(-0.35);
-        ctx.fillStyle = '#d4512b';
-        ctx.fillRect(-4, -9, 8, 18);
-        ctx.fillStyle = palette.core;
-        ctx.fillRect(-4.5, -10, 9, 4.5);
-        ctx.fillStyle = '#8b6836';
-        ctx.fillRect(-4.5, 5.5, 9, 4);
-        ctx.strokeStyle = 'rgba(255, 240, 196, 0.8)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(-4, -9, 8, 18);
+        // Pixel red-brass flare tube
+        px(ctx, x - 2, y - 5, 4, 2, '#fff2b8');
+        px(ctx, x - 2, y - 3, 4, 6, '#d94828');
+        px(ctx, x - 1, y - 3, 2, 6, '#ff7d47');
+        px(ctx, x - 2, y + 3, 4, 2, '#9c7138');
       } else if (res.type === 'elixir') {
-        // Crimson vitality vial (diamond heart crest)
-        ctx.fillStyle = palette.mid;
-        ctx.beginPath();
-        ctx.moveTo(0, -9);
-        ctx.lineTo(8, 0);
-        ctx.lineTo(0, 9);
-        ctx.lineTo(-8, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = palette.core;
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-        ctx.fillStyle = '#fff3f5';
-        ctx.fillRect(-1.5, -4, 3, 8);
-        ctx.fillRect(-4, -1.5, 8, 3);
+        // Pixel crimson vitality vial
+        px(ctx, x - 1, y - 5, 3, 2, '#8b9eb8');
+        px(ctx, x - 3, y - 3, 7, 6, '#b82e3d');
+        px(ctx, x - 2, y - 2, 5, 4, '#f05666');
+        px(ctx, x, y - 2, 1, 4, '#ffe8ec');
+        px(ctx, x - 1, y - 1, 3, 1, '#ffe8ec');
       }
-
-      ctx.restore();
     }
   }
 
   NW.Resources = {
     ITEM_COLORS,
     getCounts,
+    drawGrassTufts,
+    drawProps,
+    drawCampfire,
     drawBraziers,
     drawGate,
     drawResources

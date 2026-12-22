@@ -2,7 +2,8 @@
   'use strict';
 
   const C = NW.Collision;
-  const TS = C.TILE_SIZE;
+  const TS = C.TILE_SIZE; // 40 logical world units
+  const PT = 20;          // 20x20 crisp native art pixels per tile (480x280 pixel canvas)
 
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
@@ -11,96 +12,112 @@
   }
 
   /**
-   * 3 handcrafted 24x14 courtyards.
-   * '#' = Stone wall (solid + blocks light)
-   * 'P' = Courtyard pillar (solid + blocks light)
-   * 'H' = Low garden hedge (solid, lets lantern light spill over!)
-   * '.' = Cobblestone floor
-   * ',' = Flagstone path accent
+   * 3 handcrafted 24x14 pixel-art night forest levels.
+   * 'T' = Pine tree (solid + blocks light)
+   * 'R' = Mossy rock boulder (solid + blocks light)
+   * 'F' = Wooden split-rail fence (solid, lets warm campfire & lantern light spill over!)
+   * '.' = Dark blue night forest grass
+   * ',' = Dirt campsite clearing & forest trail
    */
   const LEVEL_DEFS = [
     {
-      name: 'The Outer Courtyard',
+      name: 'The Whispering Clearing',
       nightNumber: 1,
       parSeconds: 65,
       map: [
-        '########################', // 0
-        '#..........,,..........#', // 1
-        '#..P...,,..,,..,,...P..#', // 2
-        '#......,,..,,..,,......#', // 3
-        '#..##..,,,,,,,,,,..##..#', // 4
-        '#......,,..PP..,,......#', // 5
-        '#..,,,,,,..PP..,,,,,,..#', // 6
-        '#..,,,,,,......,,,,,,..#', // 7
-        '#......,,..,,..,,......#', // 8
-        '#..##..,,,,,,,,,,..##..#', // 9
-        '#......,,..,,..,,......#', // 10
-        '#..P...,,..,,..,,...P..#', // 11
-        '#..........,,..........#', // 12
-        '########################'  // 13
+        'TTTTTTTTTTT,,TTTTTTTTTTT', // 0
+        'T..........,,..........T', // 1
+        'T..R...,,..,,..,,...R..T', // 2
+        'T......,,..,,..,,......T', // 3
+        'T..T..,,,F,,,,F,,,..T..T', // 4
+        'T.....,,.,,,,,,.,......T', // 5
+        'T..,,,,,.,,,,,,.,,,,,..T', // 6
+        'T..,,,,,.,,,,,,.,,,,,..T', // 7
+        'T.....,,.,,,,,,.,......T', // 8
+        'T..T..,,,F,,,,F,,,..T..T', // 9
+        'T......,,..,,..,,......T', // 10
+        'T..R...,,..,,..,,...R..T', // 11
+        'T..........,,..........T', // 12
+        'TTTTTTTTTTTTTTTTTTTTTTTT'  // 13
       ],
-      playerSpawn: { col: 1.5, row: 11.8, aimAngle: -Math.PI * 0.35 },
+      playerSpawn: { col: 11.5, row: 8.2, aimAngle: -Math.PI * 0.5 },
       gate: { col: 11, row: 1, wTiles: 2, hTiles: 0.7 },
+      campfire: { col: 11.5, row: 6.5 },
+      props: [
+        { type: 'tent', col: 9.7, row: 5.5 },
+        { type: 'woodpile', col: 13.4, row: 5.5 },
+        { type: 'benchH', col: 11.5, row: 7.45 },
+        { type: 'benchV', col: 10.45, row: 6.5 },
+        { type: 'crate', col: 13.1, row: 7.4 }
+      ],
       braziers: [
-        { col: 4, row: 2.5 },
-        { col: 19, row: 2.5 },
-        { col: 11.5, row: 9 }
+        { col: 4.5, row: 2.5 },
+        { col: 18.5, row: 2.5 },
+        { col: 11.5, row: 10.8 }
       ],
       resources: [
-        { type: 'key', col: 18, row: 11.5 },
-        { type: 'key', col: 11.5, row: 3 },
-        { type: 'oil', col: 2, row: 6.5 },
-        { type: 'oil', col: 21, row: 6.5 },
-        { type: 'oil', col: 11.5, row: 11.5 },
-        { type: 'flare', col: 7.5, row: 6.5 },
-        { type: 'elixir', col: 15.5, row: 6.5 }
+        { type: 'key', col: 18.5, row: 11.2 },
+        { type: 'key', col: 11.5, row: 2.8 },
+        { type: 'oil', col: 2.2, row: 6.5 },
+        { type: 'oil', col: 20.8, row: 6.5 },
+        { type: 'oil', col: 4.5, row: 11.2 },
+        { type: 'flare', col: 7.2, row: 6.5 },
+        { type: 'elixir', col: 16.0, row: 6.5 }
       ],
       enemies: [
         {
           type: 'stalker',
           waypoints: [
-            { col: 6, row: 2.5 }, { col: 9.5, row: 2.5 },
-            { col: 9.5, row: 4.5 }, { col: 6, row: 6.5 }
+            { col: 6, row: 2.3 }, { col: 9.2, row: 2.3 },
+            { col: 7.5, row: 5.2 }, { col: 5.2, row: 6.5 }
           ]
         },
         {
           type: 'stalker',
           waypoints: [
-            { col: 17.5, row: 6.5 }, { col: 21, row: 6.5 },
-            { col: 21, row: 11 }, { col: 17.5, row: 11 }
+            { col: 17.2, row: 6.5 }, { col: 20.8, row: 6.5 },
+            { col: 20.8, row: 10.8 }, { col: 17.2, row: 10.8 }
           ]
         },
         {
           type: 'wisp',
           waypoints: [
-            { col: 14.5, row: 5 }, { col: 14.5, row: 8 },
-            { col: 8.5, row: 8 }, { col: 8.5, row: 5 }
+            { col: 15.2, row: 3.4 }, { col: 15.8, row: 8.8 },
+            { col: 11.5, row: 11.2 }, { col: 7.5, row: 8.8 }
           ]
         }
       ]
     },
     {
-      name: 'The Cloister Garden',
+      name: 'The Split-Rail Woods',
       nightNumber: 2,
       parSeconds: 80,
       map: [
-        '########################', // 0
-        '#..........,,..........#', // 1
-        '#..P..,,,..,,..,,,..P..#', // 2
-        '#.....,H,..,,..,H,.....#', // 3
-        '#..H..,H,......,H,..H..#', // 4
-        '#..H..,,,..PP..,,,..H..#', // 5
-        '#..,,,,,,,....,,,,,,,..#', // 6
-        '#..,,,,,,,....,,,,,,,..#', // 7
-        '#..H..,,,..PP..,,,..H..#', // 8
-        '#..H..,H,......,H,..H..#', // 9
-        '#.....,H,..,,..,H,.....#', // 10
-        '#..P..,,,..,,..,,,..P..#', // 11
-        '#..........,,..........#', // 12
-        '########################'  // 13
+        'TTTTTTTTTTT,,TTTTTTTTTTT', // 0
+        'T..........,,..........T', // 1
+        'T..T..,,,..,,..,,,..T..T', // 2
+        'T.....,F,..,,..,F,.....T', // 3
+        'T..R..,F,F,,,,F,F,..R..T', // 4
+        'T..F..,,,.,,,,,,...F...T', // 5
+        'T..,,,,,,.,,,,,,.,,,,,.T', // 6
+        'T..,,,,,,.,,,,,,.,,,,,.T', // 7
+        'T..F..,,,.,,,,,,...F...T', // 8
+        'T..R..,F,F,,,,F,F,..R..T', // 9
+        'T.....,F,..,,..,F,.....T', // 10
+        'T..T..,,,..,,..,,,..T..T', // 11
+        'T..........,,..........T', // 12
+        'TTTTTTTTTTTTTTTTTTTTTTTT'  // 13
       ],
-      playerSpawn: { col: 1.5, row: 11.8, aimAngle: -Math.PI * 0.25 },
+      playerSpawn: { col: 11.5, row: 8.2, aimAngle: -Math.PI * 0.5 },
       gate: { col: 11, row: 1, wTiles: 2, hTiles: 0.7 },
+      campfire: { col: 11.5, row: 6.5 },
+      props: [
+        { type: 'tent', col: 9.8, row: 5.5 },
+        { type: 'woodpile', col: 13.3, row: 5.5 },
+        { type: 'benchH', col: 11.5, row: 7.45 },
+        { type: 'benchV', col: 10.45, row: 6.5 },
+        { type: 'crate', col: 13.1, row: 7.4 }
+      ],
       braziers: [
         { col: 4.5, row: 2.5 },
         { col: 18.5, row: 2.5 },
@@ -108,308 +125,426 @@
         { col: 18.5, row: 10.5 }
       ],
       resources: [
-        { type: 'key', col: 11.5, row: 6.5 },
-        { type: 'key', col: 11.5, row: 2.5 },
-        { type: 'oil', col: 8.5, row: 3 },
-        { type: 'oil', col: 14.5, row: 3 },
-        { type: 'oil', col: 8.5, row: 10 },
-        { type: 'oil', col: 14.5, row: 10 },
-        { type: 'flare', col: 2, row: 6.5 },
-        { type: 'flare', col: 21, row: 6.5 },
-        { type: 'elixir', col: 11.5, row: 11.5 }
+        { type: 'key', col: 11.5, row: 2.4 },
+        { type: 'key', col: 1.8, row: 6.5 },
+        { type: 'oil', col: 8.5, row: 2.8 },
+        { type: 'oil', col: 14.5, row: 2.8 },
+        { type: 'oil', col: 8.5, row: 10.2 },
+        { type: 'oil', col: 14.5, row: 10.2 },
+        { type: 'flare', col: 21.2, row: 6.5 },
+        { type: 'flare', col: 5.5, row: 6.5 },
+        { type: 'elixir', col: 11.5, row: 11.4 }
       ],
       enemies: [
         {
           type: 'stalker',
           waypoints: [
-            { col: 5.5, row: 2 }, { col: 5.5, row: 11 },
-            { col: 1.5, row: 11 }, { col: 1.5, row: 2 }
+            { col: 5.2, row: 2.0 }, { col: 5.2, row: 11.0 },
+            { col: 1.8, row: 11.0 }, { col: 1.8, row: 2.0 }
           ]
         },
         {
           type: 'stalker',
           waypoints: [
-            { col: 17.5, row: 2 }, { col: 21.5, row: 2 },
-            { col: 21.5, row: 11 }, { col: 17.5, row: 11 }
+            { col: 17.8, row: 2.0 }, { col: 21.2, row: 2.0 },
+            { col: 21.2, row: 11.0 }, { col: 17.8, row: 11.0 }
           ]
         },
         {
           type: 'wisp',
           waypoints: [
-            { col: 9, row: 4 }, { col: 14, row: 4 },
-            { col: 14, row: 9 }, { col: 9, row: 9 }
+            { col: 8.5, row: 2.2 }, { col: 14.5, row: 2.2 },
+            { col: 14.5, row: 10.8 }, { col: 8.5, row: 10.8 }
           ]
         },
         {
           type: 'warden',
           waypoints: [
-            { col: 9, row: 6.5 }, { col: 14, row: 6.5 },
-            { col: 11.5, row: 4 }, { col: 11.5, row: 9.5 }
+            { col: 16.5, row: 5.5 }, { col: 16.5, row: 7.8 },
+            { col: 11.5, row: 10.8 }, { col: 6.8, row: 7.8 }
           ]
         }
       ]
     },
     {
-      name: 'The Belfry Square',
+      name: 'The Timber Sanctuary',
       nightNumber: 3,
       parSeconds: 95,
       map: [
-        '########################', // 0
-        '#..........,,..........#', // 1
-        '#..P..,,,..,,..,,,..P..#', // 2
-        '#..,,,###..,,..###,,,..#', // 3
-        '#..,,,#.,......,.#,,,..#', // 4
-        '#..,,,#.,,....,,.#,,,..#', // 5
-        '#..,,,,,,..,,..,,,,,,..#', // 6
-        '#..,,,,,,..,,..,,,,,,..#', // 7
-        '#..,,,#.,,....,,.#,,,..#', // 8
-        '#..,,,#.,......,.#,,,..#', // 9
-        '#..,,,###..,,..###,,,..#', // 10
-        '#..P..,,,..,,..,,,..P..#', // 11
-        '#..........,,..........#', // 12
-        '########################'  // 13
+        'TTTTTTTTTTT,,TTTTTTTTTTT', // 0
+        'T..........,,..........T', // 1
+        'T..R..,,,..,,..,,,..R..T', // 2
+        'T..,,,TFF..,,..FFT,,,..T', // 3
+        'T..,,,R.,,,,,,,.,R,,,..T', // 4
+        'T..,,,..,.,,,,,,..,,,..T', // 5
+        'T..,,,,.,.,,,,,,.,,,,,,T', // 6
+        'T..,,,,.,.,,,,,,.,,,,,,T', // 7
+        'T..,,,..,.,,,,,,..,,,..T', // 8
+        'T..,,,R.,,,,,,,.,R,,,..T', // 9
+        'T..,,,TFF..,,..FFT,,,..T', // 10
+        'T..R..,,,..,,..,,,..R..T', // 11
+        'T..........,,..........T', // 12
+        'TTTTTTTTTTTTTTTTTTTTTTTT'  // 13
       ],
-      playerSpawn: { col: 11.5, row: 11.6, aimAngle: -Math.PI * 0.5 },
+      playerSpawn: { col: 11.5, row: 8.2, aimAngle: -Math.PI * 0.5 },
       gate: { col: 11, row: 1, wTiles: 2, hTiles: 0.7 },
+      campfire: { col: 11.5, row: 6.5 },
+      props: [
+        { type: 'tent', col: 9.8, row: 5.5 },
+        { type: 'woodpile', col: 13.3, row: 5.5 },
+        { type: 'benchH', col: 11.5, row: 7.45 },
+        { type: 'benchV', col: 10.45, row: 6.5 },
+        { type: 'crate', col: 13.1, row: 7.4 }
+      ],
       braziers: [
-        { col: 2.5, row: 3.5 },
-        { col: 20.5, row: 3.5 },
-        { col: 2.5, row: 9.5 },
-        { col: 20.5, row: 9.5 },
-        { col: 11.5, row: 6.5 }
+        { col: 2.2, row: 3.5 },
+        { col: 20.8, row: 3.5 },
+        { col: 2.2, row: 9.5 },
+        { col: 20.8, row: 9.5 },
+        { col: 11.5, row: 2.4 }
       ],
       resources: [
-        { type: 'key', col: 11.5, row: 2.4 },
+        { type: 'key', col: 11.5, row: 11.2 },
         { type: 'key', col: 1.8, row: 6.5 },
         { type: 'key', col: 21.2, row: 6.5 },
-        { type: 'oil', col: 8.5, row: 2 },
-        { type: 'oil', col: 14.5, row: 2 },
-        { type: 'oil', col: 8.5, row: 11 },
-        { type: 'oil', col: 14.5, row: 11 },
-        { type: 'flare', col: 8.2, row: 6.5 },
-        { type: 'flare', col: 14.8, row: 6.5 },
-        { type: 'elixir', col: 11.5, row: 10.6 }
+        { type: 'oil', col: 8.5, row: 2.0 },
+        { type: 'oil', col: 14.5, row: 2.0 },
+        { type: 'oil', col: 8.5, row: 11.2 },
+        { type: 'oil', col: 14.5, row: 11.2 },
+        { type: 'flare', col: 7.2, row: 6.5 },
+        { type: 'flare', col: 16.0, row: 6.5 },
+        { type: 'elixir', col: 11.5, row: 4.2 }
       ],
       enemies: [
         {
           type: 'stalker',
           waypoints: [
-            { col: 4, row: 2 }, { col: 10, row: 2 },
-            { col: 10, row: 6.5 }, { col: 4, row: 6.5 }
+            { col: 4.2, row: 1.8 }, { col: 10.0, row: 1.8 },
+            { col: 10.0, row: 4.3 }, { col: 4.2, row: 5.8 }
           ]
         },
         {
           type: 'stalker',
           waypoints: [
-            { col: 19, row: 2 }, { col: 19, row: 11 },
-            { col: 13, row: 11 }, { col: 13, row: 6.5 }
+            { col: 19.0, row: 1.8 }, { col: 19.0, row: 11.2 },
+            { col: 13.0, row: 11.2 }, { col: 13.0, row: 8.8 }
           ]
         },
         {
           type: 'wisp',
           waypoints: [
-            { col: 8, row: 4.5 }, { col: 15, row: 4.5 },
-            { col: 15, row: 8.5 }, { col: 8, row: 8.5 }
+            { col: 7.8, row: 4.3 }, { col: 15.2, row: 4.3 },
+            { col: 15.2, row: 8.8 }, { col: 7.8, row: 8.8 }
           ]
         },
         {
           type: 'wisp',
           waypoints: [
-            { col: 1.8, row: 4 }, { col: 4.5, row: 4 },
-            { col: 4.5, row: 9.5 }, { col: 1.8, row: 9.5 }
+            { col: 1.8, row: 4.8 }, { col: 4.5, row: 4.8 },
+            { col: 4.5, row: 8.2 }, { col: 1.8, row: 8.2 }
           ]
         },
         {
           type: 'warden',
           waypoints: [
-            { col: 11.5, row: 4.2 }, { col: 15.2, row: 6.5 },
-            { col: 11.5, row: 8.8 }, { col: 7.8, row: 6.5 }
+            { col: 11.5, row: 4.2 }, { col: 16.2, row: 6.5 },
+            { col: 11.5, row: 9.0 }, { col: 6.8, row: 6.5 }
           ]
         }
       ]
     }
   ];
 
-  // Deterministic tile hash for subtle procedural stone variation.
-  function hash2D(c, r) {
-    let n = c * 374761393 + r * 668265263;
+  // Deterministic tile hash
+  function hash2D(x, y) {
+    let n = x * 374761393 + y * 668265263;
     n = (n ^ (n >> 13)) * 1274126177;
     return ((n ^ (n >> 16)) >>> 0) / 4294967295;
   }
 
+  function px(ctx, x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h));
+  }
+
   /**
-   * Builds a complete offscreen static layer for a level's stone floor, walls, pillars & hedges.
+   * Pixel-art pine tree (drawn inside 20x20 art pixels, slightly tall/lush!).
    */
-  function buildBackdropCanvas(grid, gateDef) {
+  function drawPixelTree(ctx, x, y, variant) {
+    const shade = variant > 0.5 ? 0 : 1;
+    // Soft dark ground shadow under canopy
+    px(ctx, x + 2, y + 14, 16, 6, '#08121f');
+    px(ctx, x + 4, y + 13, 12, 2, '#091524');
+
+    // Trunk
+    px(ctx, x + 8, y + 14, 4, 6, '#3a2720');
+    px(ctx, x + 9, y + 14, 2, 5, '#54392b');
+    px(ctx, x + 8, y + 15, 1, 4, '#241814');
+
+    // Tier 3 (bottom boughs)
+    const cDark = shade ? '#0f2536' : '#0c2030';
+    const cMid = shade ? '#17384d' : '#143347';
+    const cLit = shade ? '#214c61' : '#1d465a';
+    const cRim = '#316a7d';
+
+    px(ctx, x + 1, y + 12, 18, 3, cDark);
+    px(ctx, x + 2, y + 10, 16, 3, cMid);
+    px(ctx, x + 3, y + 10, 12, 2, cLit);
+    px(ctx, x + 2, y + 10, 6, 1, cRim);
+    // Scalloped bottom pixels
+    px(ctx, x + 2, y + 15, 2, 1, cDark);
+    px(ctx, x + 7, y + 15, 3, 1, cDark);
+    px(ctx, x + 14, y + 15, 3, 1, cDark);
+
+    // Tier 2 (middle boughs)
+    px(ctx, x + 3, y + 7, 14, 4, cDark);
+    px(ctx, x + 4, y + 5, 12, 4, cMid);
+    px(ctx, x + 4, y + 5, 9, 2, cLit);
+    px(ctx, x + 4, y + 5, 5, 1, cRim);
+
+    // Tier 1 (crown)
+    px(ctx, x + 6, y + 2, 8, 4, cMid);
+    px(ctx, x + 7, y + 1, 6, 3, cLit);
+    px(ctx, x + 8, y + 0, 4, 2, cRim);
+    px(ctx, x + 9, y - 1, 2, 1, '#448296');
+  }
+
+  /**
+   * Pixel-art mossy forest rock boulder (20x20 art pixels).
+   */
+  function drawPixelRock(ctx, x, y, variant) {
+    // Ground shadow
+    px(ctx, x + 2, y + 15, 16, 4, '#081221');
+    // Outer stone body
+    px(ctx, x + 3, y + 6, 14, 10, '#222f42');
+    px(ctx, x + 2, y + 8, 16, 7, '#222f42');
+    px(ctx, x + 5, y + 4, 10, 3, '#2b3a52');
+    // Mid facet
+    px(ctx, x + 4, y + 6, 11, 8, '#3d4f69');
+    px(ctx, x + 3, y + 9, 13, 5, '#35465e');
+    // Highlighted moonlit top facet
+    px(ctx, x + 5, y + 5, 8, 4, '#5a6f8c');
+    px(ctx, x + 6, y + 5, 5, 2, '#7c93b2');
+    px(ctx, x + 4, y + 7, 3, 2, '#697f9c');
+    // Crack detail
+    px(ctx, x + 10, y + 9, 1, 3, '#1e2938');
+    px(ctx, x + 11, y + 11, 2, 1, '#1e2938');
+    // Moss cap on rock
+    if (variant > 0.3) {
+      px(ctx, x + 4, y + 6, 5, 2, '#28524d');
+      px(ctx, x + 5, y + 5, 3, 1, '#397367');
+      px(ctx, x + 12, y + 12, 3, 2, '#28524d');
+    }
+    // Dark bottom edge
+    px(ctx, x + 3, y + 15, 14, 1, '#16202e');
+  }
+
+  /**
+   * Pixel-art split-rail wooden fence with automatic horizontal/vertical joining.
+   */
+  function drawPixelFence(ctx, grid, c, r, x, y) {
+    const left = c > 0 && grid[r][c - 1] === 'F';
+    const right = c < C.COLS - 1 && grid[r][c + 1] === 'F';
+    const up = r > 0 && grid[r - 1][c] === 'F';
+    const down = r < C.ROWS - 1 && grid[r + 1][c] === 'F';
+
+    // Shadow on ground
+    px(ctx, x + 1, y + 15, 18, 3, 'rgba(6, 12, 24, 0.55)');
+
+    // Horizontal rails
+    if (left || (!up && !down)) {
+      px(ctx, x, y + 6, 10, 3, '#543927');
+      px(ctx, x, y + 6, 10, 1, '#7a5539');
+      px(ctx, x, y + 12, 10, 3, '#473021');
+      px(ctx, x, y + 12, 10, 1, '#684730');
+    }
+    if (right || (!up && !down)) {
+      px(ctx, x + 10, y + 6, 10, 3, '#543927');
+      px(ctx, x + 10, y + 6, 10, 1, '#7a5539');
+      px(ctx, x + 10, y + 12, 10, 3, '#473021');
+      px(ctx, x + 10, y + 12, 10, 1, '#684730');
+    }
+
+    // Vertical rails
+    if (up) {
+      px(ctx, x + 8, y, 4, 10, '#543927');
+      px(ctx, x + 9, y, 1, 10, '#7a5539');
+    }
+    if (down) {
+      px(ctx, x + 8, y + 10, 4, 10, '#473021');
+      px(ctx, x + 9, y + 10, 1, 10, '#684730');
+    }
+
+    // Central sturdy wooden post
+    px(ctx, x + 7, y + 3, 6, 14, '#362319');
+    px(ctx, x + 8, y + 3, 4, 13, '#63432e');
+    px(ctx, x + 8, y + 3, 2, 12, '#855c3e');
+    // Post top cap
+    px(ctx, x + 7, y + 2, 6, 2, '#9c714d');
+    px(ctx, x + 7, y + 2, 3, 1, '#ba8c63');
+    // Small iron nail dots
+    px(ctx, x + 9, y + 7, 1, 1, '#262b36');
+    px(ctx, x + 9, y + 13, 1, 1, '#262b36');
+  }
+
+  /**
+   * Builds crisp 480x280 native pixel-art backdrop for the entire forest & central clearing.
+   */
+  function buildBackdropCanvas(grid, gateDef, campfireDef) {
     const canvas = document.createElement('canvas');
-    canvas.width = C.WORLD_W;
-    canvas.height = C.WORLD_H;
+    canvas.width = C.COLS * PT;  // 480
+    canvas.height = C.ROWS * PT; // 280
     const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
 
-    // Pass 1: Floors
+    const cfCol = campfireDef.col;
+    const cfRow = campfireDef.row;
+
+    // Pass 1: Night forest grass, dirt paths & warm central campsite clearing
     for (let r = 0; r < C.ROWS; r++) {
       for (let c = 0; c < C.COLS; c++) {
         const ch = grid[r][c];
-        const x = c * TS;
-        const y = r * TS;
+        const x = c * PT;
+        const y = r * PT;
         const h = hash2D(c, r);
+        const distToFire = Math.hypot(c + 0.5 - cfCol, r + 0.5 - cfRow);
 
-        // Base cobblestone color
-        const isPath = ch === ',';
-        const baseR = isPath ? 46 : 31;
-        const baseG = isPath ? 53 : 38;
-        const baseB = isPath ? 66 : 51;
-        const shade = Math.round((h - 0.5) * 10);
+        const isDirt = ch === ',' || distToFire < 2.25;
 
-        ctx.fillStyle = `rgb(${baseR + shade}, ${baseG + shade}, ${baseB + shade})`;
-        ctx.fillRect(x, y, TS, TS);
-
-        // Subtle mortar & flagstone subdivision
-        ctx.strokeStyle = 'rgba(10, 13, 22, 0.52)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(x + 0.5, y + 0.5, TS - 1, TS - 1);
-
-        if (isPath) {
-          ctx.strokeStyle = 'rgba(200, 185, 155, 0.08)';
-          ctx.strokeRect(x + 4.5, y + 4.5, TS - 9, TS - 9);
+        if (isDirt) {
+          // Earthy campsite soil / woodland footpath
+          const base = distToFire < 1.9 ? '#3d2e29' : '#2a2a36';
+          px(ctx, x, y, PT, PT, base);
+          // Stippled pixel soil texture
+          for (let i = 0; i < 8; i++) {
+            const ph = hash2D(c * 13 + i, r * 17 + i);
+            const sx = x + Math.floor(ph * (PT - 2));
+            const sy = y + Math.floor(hash2D(c * 5 + i, r * 29 + i) * (PT - 2));
+            const col = distToFire < 2.0
+              ? (i % 2 === 0 ? '#4e3930' : '#312420')
+              : (i % 2 === 0 ? '#363646' : '#21222e');
+            px(ctx, sx, sy, 2, 1, col);
+          }
+          // Subtle pebbles on trail
+          if (h > 0.62) {
+            px(ctx, x + 5 + Math.floor(h * 8), y + 6 + Math.floor((1 - h) * 14), 2, 2, '#535e73');
+          }
         } else {
-          // Crossed cobble seam
-          ctx.beginPath();
-          if (h > 0.5) {
-            ctx.moveTo(x + TS * 0.5, y);
-            ctx.lineTo(x + TS * 0.5, y + TS);
-          } else {
-            ctx.moveTo(x, y + TS * 0.5);
-            ctx.lineTo(x + TS, y + TS * 0.5);
+          // Deep dark-blue night forest grass
+          const turf = h > 0.65 ? '#12273b' : (h > 0.3 ? '#0f2234' : '#0d1d2e');
+          px(ctx, x, y, PT, PT, turf);
+          // Soft mottled moss patches
+          for (let i = 0; i < 4; i++) {
+            const mh = hash2D(c * 7 + i, r * 11 + i);
+            const mx = x + Math.floor(mh * (PT - 4));
+            const my = y + Math.floor(hash2D(c * 19 + i, r * 3 + i) * (PT - 4));
+            px(ctx, mx, my, 4, 2, i % 2 === 0 ? '#163149' : '#0b1827');
           }
-          ctx.strokeStyle = 'rgba(8, 10, 18, 0.35)';
-          ctx.stroke();
+          // Tiny night wildflowers / clover specks
+          if (h > 0.88 && ch === '.') {
+            px(ctx, x + 6, y + 8, 1, 1, '#79a8d9');
+            px(ctx, x + 13, y + 12, 1, 1, '#a9d0f5');
+          } else if (h < 0.08 && ch === '.') {
+            // Glowing tiny forest mushrooms tucked near edge
+            px(ctx, x + 4, y + 13, 2, 1, '#68e2d8');
+            px(ctx, x + 4, y + 14, 1, 1, '#d8e8ea');
+            px(ctx, x + 7, y + 14, 2, 1, '#4fb8c2');
+          }
         }
 
-        // Occasional tiny moss fleck
-        if (h > 0.84 && (ch === '.' || ch === ',')) {
-          ctx.fillStyle = 'rgba(66, 104, 84, 0.32)';
-          ctx.beginPath();
-          ctx.arc(x + 8 + h * 18, y + 10 + (1 - h) * 32, 3.5, 0, Math.PI * 2);
-          ctx.fill();
+        // Subtle pixel grass-edge overhang where dirt meets grass
+        if (isDirt) {
+          if (r > 0 && grid[r - 1][c] === '.') {
+            for (let gx = 1; gx < PT - 1; gx += 4) {
+              px(ctx, x + gx, y, 2, 1, '#12273b');
+            }
+          }
+          if (r < C.ROWS - 1 && grid[r + 1][c] === '.') {
+            for (let gx = 2; gx < PT - 1; gx += 4) {
+              px(ctx, x + gx, y + PT - 1, 2, 1, '#12273b');
+            }
+          }
         }
-
-        // Subtle top-left bevel sheen
-        ctx.fillStyle = 'rgba(155, 180, 220, 0.045)';
-        ctx.fillRect(x + 1, y + 1, TS - 2, 2);
       }
     }
 
-    // Pass 2: Cast soft drop shadows under walls/pillars/hedges
+    // Pass 2: Tiny pixel stars peeking softly along the very top dark-blue sky edge
+    for (let s = 0; s < 14; s++) {
+      const sh = hash2D(s * 31, 91);
+      const sx = Math.floor(sh * (C.COLS * PT));
+      const sy = Math.floor(hash2D(s * 17, 43) * 14);
+      px(ctx, sx, sy, 1, 1, s % 3 === 0 ? '#dbeaff' : '#7ba4de');
+    }
+
+    // Pass 3: Soft campfire scorch ring right at the center dirt clearing
+    const cx = Math.floor(cfCol * PT + PT * 0.5);
+    const cy = Math.floor(cfRow * PT + PT * 0.5);
+    px(ctx, cx - 16, cy - 11, 32, 22, '#31231f');
+    px(ctx, cx - 13, cy - 9, 26, 18, '#422e27');
+    px(ctx, cx - 10, cy - 7, 20, 14, '#54382c');
+
+    // Pass 4: Trees, Rocks & Wooden Fences (drawn row-by-row for clean depth overlap!)
     for (let r = 0; r < C.ROWS; r++) {
       for (let c = 0; c < C.COLS; c++) {
         const ch = grid[r][c];
-        if (ch === '#' || ch === 'P' || ch === 'H') {
-          ctx.fillStyle = 'rgba(5, 7, 13, 0.45)';
-          ctx.fillRect(c * TS + 4, r * TS + 6, TS, TS);
+        const x = c * PT;
+        const y = r * PT;
+        const h = hash2D(c + 11, r + 29);
+
+        if (ch === 'T') {
+          drawPixelTree(ctx, x, y, h);
+        } else if (ch === 'R') {
+          drawPixelRock(ctx, x, y, h);
+        } else if (ch === 'F') {
+          drawPixelFence(ctx, grid, c, r, x, y);
         }
       }
     }
 
-    // Pass 3: Walls, Pillars, Hedges
-    for (let r = 0; r < C.ROWS; r++) {
-      for (let c = 0; c < C.COLS; c++) {
-        const ch = grid[r][c];
-        const x = c * TS;
-        const y = r * TS;
-        const h = hash2D(c + 19, r + 31);
+    // Pass 5: Timber Forest Archway (Dawn Gate frame at north border)
+    const archX = gateDef.col * PT - 4;
+    const archW = gateDef.wTiles * PT + 8;
+    // Left & right thick log posts
+    px(ctx, archX, 0, 7, PT + 2, '#3b2518');
+    px(ctx, archX + 1, 0, 5, PT + 1, '#6a442b');
+    px(ctx, archX + 2, 0, 2, PT, '#8e5d3a');
 
-        if (ch === '#') {
-          // Outer/interior dressed stone wall
-          ctx.fillStyle = `rgb(${54 + Math.round((h - 0.5) * 8)}, ${61 + Math.round((h - 0.5) * 8)}, ${77 + Math.round((h - 0.5) * 8)})`;
-          ctx.fillRect(x, y, TS, TS);
+    px(ctx, archX + archW - 7, 0, 7, PT + 2, '#3b2518');
+    px(ctx, archX + archW - 6, 0, 5, PT + 1, '#6a442b');
+    px(ctx, archX + archW - 5, 0, 2, PT, '#8e5d3a');
 
-          // Brick courses
-          ctx.strokeStyle = 'rgba(16, 20, 30, 0.55)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(x + 0.5, y + 0.5, TS - 1, TS - 1);
-          ctx.beginPath();
-          ctx.moveTo(x, y + 14);
-          ctx.lineTo(x + TS, y + 14);
-          ctx.moveTo(x, y + 27);
-          ctx.lineTo(x + TS, y + 27);
-          ctx.moveTo(x + 20, y);
-          ctx.lineTo(x + 20, y + 14);
-          ctx.moveTo(x + 12, y + 14);
-          ctx.lineTo(x + 12, y + 27);
-          ctx.moveTo(x + 28, y + 27);
-          ctx.lineTo(x + 28, y + TS);
-          ctx.stroke();
+    // Overhead timber crossbeam
+    px(ctx, archX - 2, 2, archW + 4, 6, '#342014');
+    px(ctx, archX - 1, 3, archW + 2, 4, '#734a2e');
+    px(ctx, archX, 3, archW, 1, '#9b6c48');
 
-          // Moonlit upper lip & darker south face
-          const openBelow = r + 1 < C.ROWS && grid[r + 1][c] !== '#';
-          if (openBelow) {
-            ctx.fillStyle = 'rgba(16, 20, 30, 0.42)';
-            ctx.fillRect(x, y + TS - 10, TS, 10);
-          }
-          ctx.fillStyle = 'rgba(182, 205, 240, 0.11)';
-          ctx.fillRect(x, y, TS, 3);
-        } else if (ch === 'P') {
-          // Ornate stone courtyard pillar with brass corner studs
-          ctx.fillStyle = '#485266';
-          ctx.fillRect(x + 3, y + 3, TS - 6, TS - 6);
-          ctx.fillStyle = '#626d84';
-          ctx.fillRect(x + 6, y + 6, TS - 12, TS - 12);
-          ctx.strokeStyle = 'rgba(12, 16, 26, 0.72)';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(x + 3, y + 3, TS - 6, TS - 6);
-          ctx.fillStyle = 'rgba(214, 174, 104, 0.42)';
-          ctx.fillRect(x + 6, y + 6, 3, 3);
-          ctx.fillRect(x + TS - 9, y + 6, 3, 3);
-          ctx.fillRect(x + 6, y + TS - 9, 3, 3);
-          ctx.fillRect(x + TS - 9, y + TS - 9, 3, 3);
-          ctx.fillStyle = 'rgba(195, 214, 244, 0.14)';
-          ctx.fillRect(x + 4, y + 4, TS - 8, 3);
-        } else if (ch === 'H') {
-          // Trimmed garden hedge (lets lantern light spill over!)
-          ctx.fillStyle = '#1e3531';
-          ctx.fillRect(x + 2, y + 2, TS - 4, TS - 4);
-          // Leaf clusters
-          for (let i = 0; i < 6; i++) {
-            const lh = hash2D(c * 7 + i, r * 11 + i);
-            const lx = x + 8 + lh * (TS - 16);
-            const ly = y + 8 + hash2D(c * 13 + i, r * 5 + i) * (TS - 16);
-            ctx.fillStyle = i % 2 === 0 ? '#2b4c43' : '#356051';
-            ctx.beginPath();
-            ctx.arc(lx, ly, 7 + lh * 4, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.strokeStyle = 'rgba(10, 18, 16, 0.6)';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(x + 2, y + 2, TS - 4, TS - 4);
-          ctx.fillStyle = 'rgba(128, 198, 174, 0.12)';
-          ctx.fillRect(x + 4, y + 3, TS - 8, 2);
-        }
-      }
-    }
-
-    // Subtle stone archway frame above the Dawn Gate
-    const archX = gateDef.col * TS - 6;
-    const archW = gateDef.wTiles * TS + 12;
-    ctx.fillStyle = '#2d3648';
-    ctx.fillRect(archX, 0, archW, TS);
-    ctx.strokeStyle = 'rgba(214, 168, 92, 0.55)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(archX + 1, 2, archW - 2, TS - 4);
-
-    // Decorative iron bars in the arch recess
-    ctx.fillStyle = '#121826';
-    ctx.fillRect(archX + 8, 6, archW - 16, TS - 6);
-    ctx.strokeStyle = '#6f7c95';
-    ctx.lineWidth = 2;
-    for (let bx = archX + 16; bx < archX + archW - 10; bx += 11) {
-      ctx.beginPath();
-      ctx.moveTo(bx, 8);
-      ctx.lineTo(bx, TS);
-      ctx.stroke();
-    }
+    // Hanging unlit gate lanterns (glow once Dawn Gate opens!)
+    px(ctx, archX + 8, 8, 3, 4, '#4b5b73');
+    px(ctx, archX + archW - 11, 8, 3, 4, '#4b5b73');
 
     return canvas;
+  }
+
+  /**
+   * Generates animated grass tuft positions so blades sway subtly in the breeze.
+   */
+  function buildGrassTufts(grid) {
+    const tufts = [];
+    for (let r = 1; r < C.ROWS - 1; r++) {
+      for (let c = 1; c < C.COLS - 1; c++) {
+        if (grid[r][c] !== '.') continue;
+        const h = hash2D(c * 23, r * 37);
+        if (h > 0.42) {
+          tufts.push({
+            x: c * TS + 8 + hash2D(c, r * 7) * 24,
+            y: r * TS + 10 + hash2D(c * 9, r) * 20,
+            phase: h * Math.PI * 2,
+            tall: h > 0.72
+          });
+        }
+      }
+    }
+    return tufts;
   }
 
   function loadLevel(nightIndex) {
@@ -424,16 +559,44 @@
     for (let r = 0; r < C.ROWS; r++) {
       for (let c = 0; c < C.COLS; c++) {
         const ch = grid[r][c];
-        if (ch === '#' || ch === 'P' || ch === 'H') {
+        if (ch === 'T' || ch === 'R' || ch === 'F') {
           const rect = { x: c * TS, y: r * TS, w: TS, h: TS, kind: ch };
           walls.push(rect);
-          // Walls & pillars cast shadows; low hedges let lantern beam spill over.
-          if (ch === '#' || ch === 'P') {
+          // Trees & rocks cast dramatic crisp shadows; wooden fences let warm light spill through!
+          if (ch === 'T' || ch === 'R') {
             occluders.push(rect);
           }
         }
       }
     }
+
+    const campfire = {
+      x: def.campfire.col * TS + TS * 0.5,
+      y: def.campfire.row * TS + TS * 0.5,
+      radius: 17,
+      safeRadius: 122
+    };
+    // Campfire stone ring keeps entities from walking straight into the flames.
+    walls.push({
+      x: campfire.x - 16,
+      y: campfire.y - 14,
+      w: 32,
+      h: 28,
+      kind: 'CF'
+    });
+
+    const props = (def.props || []).map((p) => {
+      const pxPos = p.col * TS + TS * 0.5;
+      const pyPos = p.row * TS + TS * 0.5;
+      if (p.type === 'tent') {
+        walls.push({ x: pxPos - 20, y: pyPos - 14, w: 40, h: 26, kind: 'PROP' });
+      } else if (p.type === 'woodpile') {
+        walls.push({ x: pxPos - 14, y: pyPos - 9, w: 28, h: 18, kind: 'PROP' });
+      } else if (p.type === 'crate') {
+        walls.push({ x: pxPos - 10, y: pyPos - 10, w: 20, h: 20, kind: 'PROP' });
+      }
+      return { type: p.type, x: pxPos, y: pyPos };
+    });
 
     const playerSpawn = {
       x: def.playerSpawn.col * TS + TS * 0.5,
@@ -453,7 +616,7 @@
       x: b.col * TS + TS * 0.5,
       y: b.row * TS + TS * 0.5,
       radius: 16,
-      interactRadius: 42,
+      interactRadius: 44,
       lit: false,
       progress: 0,
       seed: i * 3.17 + 1.1
@@ -479,7 +642,8 @@
       seed: i * 1.9 + 0.3
     }));
 
-    const backdropCanvas = buildBackdropCanvas(grid, def.gate);
+    const backdropCanvas = buildBackdropCanvas(grid, def.gate, def.campfire);
+    const grassTufts = buildGrassTufts(grid);
 
     return {
       nightNumber: nightIndex,
@@ -492,15 +656,19 @@
       occluders,
       playerSpawn,
       gate,
+      campfire,
+      props,
       braziers,
       resources,
       enemies,
+      grassTufts,
       backdropCanvas
     };
   }
 
   NW.Levels = {
     TOTAL_CAMPAIGN_NIGHTS: LEVEL_DEFS.length,
+    PIXEL_TILE: PT,
     loadLevel,
     toRoman
   };

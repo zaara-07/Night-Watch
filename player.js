@@ -3,6 +3,11 @@
 
   const C = NW.Collision;
 
+  function px(ctx, x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h));
+  }
+
   function createPlayer(spawn) {
     const player = {
       x: spawn.x,
@@ -17,7 +22,7 @@
       hp: 3,
       maxOil: 100,
       oil: 100,
-      oilDrainRate: 2.15,
+      oilDrainRate: 2.0,
       maxFlares: 3,
       flares: 2,
       flareCooldown: 0,
@@ -25,9 +30,9 @@
       stepPhase: 0,
       moving: false,
       sprinting: false,
-      lanternHalfCone: 0.54, // ~62° total beam spread
+      lanternHalfCone: 0.56,
       maxLanternRange: 255,
-      minLanternRange: 62,
+      minLanternRange: 64,
 
       getLanternX() {
         return this.x + Math.cos(this.aimAngle) * 14;
@@ -40,7 +45,7 @@
         return C.lerp(this.minLanternRange, this.maxLanternRange, Math.pow(ratio, 0.72));
       },
 
-      update(dt, input, walls, inLitBrazierZone) {
+      update(dt, input, walls, inWarmSanctuary) {
         let ix = 0;
         let iy = 0;
         if (input.up) iy -= 1;
@@ -68,7 +73,6 @@
         this.y += this.vy * dt;
         C.resolveCircleWalls(this, walls);
 
-        // Aim lantern toward mouse when pointer moved, else smoothly follow movement direction
         let targetAngle = this.aimAngle;
         if (input.pointerActive) {
           targetAngle = Math.atan2(input.pointerY - this.y, input.pointerX - this.x);
@@ -77,13 +81,13 @@
         }
         this.aimAngle = C.lerpAngle(this.aimAngle, targetAngle, C.clamp(dt * 18, 0, 1));
 
-        // Lantern oil drains gently; standing beside a lit brazier warms & slows drain (+ tiny refill to 35%!)
-        if (inLitBrazierZone) {
-          if (this.oil < 35) {
-            this.oil = Math.min(35, this.oil + dt * 5.5);
+        // Central campfire & lit braziers keep you warm and top oil slowly back up to 42%.
+        if (inWarmSanctuary) {
+          if (this.oil < 42) {
+            this.oil = Math.min(42, this.oil + dt * 7.0);
           }
         } else {
-          const drain = this.oilDrainRate * (this.sprinting ? 1.55 : 1.0);
+          const drain = this.oilDrainRate * (this.sprinting ? 1.5 : 1.0);
           this.oil = Math.max(0, this.oil - drain * dt);
         }
 
@@ -91,80 +95,60 @@
         if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
       },
 
+      /**
+       * Crisp pixel-art Night Watchman drawn in 480x280 native pixel space!
+       */
       draw(ctx, time) {
-        // Blink gently during post-hit invulnerability
-        if (this.invulnTimer > 0 && Math.floor(time * 18) % 2 === 0) {
-          ctx.save();
-          ctx.globalAlpha = 0.55;
-        } else {
-          ctx.save();
+        const x = Math.floor(this.x * 0.5);
+        const y = Math.floor(this.y * 0.5);
+        const bob = this.moving ? (Math.floor(this.stepPhase * 1.4) % 2) : 0;
+        const step = this.moving ? Math.round(Math.sin(this.stepPhase * 1.8)) : 0;
+        const faceLeft = Math.cos(this.aimAngle) < -0.15;
+
+        ctx.save();
+        if (this.invulnTimer > 0 && Math.floor(time * 16) % 2 === 0) {
+          ctx.globalAlpha = 0.52;
         }
 
-        const bob = this.moving ? Math.sin(this.stepPhase * 2) * 1.4 : Math.sin(time * 2.5) * 0.4;
-
         // Ground shadow
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
-        ctx.beginPath();
-        ctx.ellipse(this.x, this.y + 8, 13, 7, 0, 0, Math.PI * 2);
-        ctx.fill();
+        px(ctx, x - 5, y + 4, 10, 3, 'rgba(6, 12, 24, 0.55)');
 
-        ctx.translate(this.x, this.y + bob);
+        // Animated pixel boots
+        px(ctx, x - 3, y + 3 + (step > 0 ? -1 : 0), 2, 2, '#2a1d19');
+        px(ctx, x + 1, y + 3 + (step < 0 ? -1 : 0), 2, 2, '#2a1d19');
 
-        // Coat / shoulders oriented toward aim
-        ctx.save();
-        ctx.rotate(this.aimAngle);
+        // Forest ranger cloak/coat body
+        const by = y - bob;
+        px(ctx, x - 4, by - 3, 8, 6, '#1f324d');
+        px(ctx, x - 3, by - 3, 6, 5, '#2b476b');
+        // Warm scarf & brass cloak clasp
+        px(ctx, x - 3, by - 3, 6, 2, '#c45b33');
+        px(ctx, x, by - 2, 2, 2, '#f2bd57');
 
-        // Dark slate-navy watchman cloak
-        ctx.fillStyle = '#202b40';
-        ctx.strokeStyle = '#6f82a4';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.ellipse(-2, 0, 10, 13.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Brass shoulder clasp
-        ctx.fillStyle = '#d8a653';
-        ctx.fillRect(-1, -8, 3, 16);
-
-        // Extended lantern arm + brass lantern
-        ctx.strokeStyle = '#33425e';
-        ctx.lineWidth = 4.5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(4, 6);
-        ctx.lineTo(13, 2);
-        ctx.stroke();
-
-        const oilRatio = C.clamp(this.oil / this.maxOil, 0, 1);
-        ctx.fillStyle = '#c99543';
-        ctx.beginPath();
-        ctx.arc(14, 0, 5.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = oilRatio > 0.05 ? '#fff0b3' : '#5f4b38';
-        ctx.beginPath();
-        ctx.arc(14, 0, 3.1, 0, Math.PI * 2);
-        ctx.fill();
+        // Face peeking beneath wide-brim hat
+        px(ctx, x - 2, by - 6, 4, 3, '#e8bc96');
+        px(ctx, faceLeft ? x - 2 : x + 1, by - 5, 1, 1, '#1c1824');
 
         // Watchman wide-brim hat
-        ctx.fillStyle = '#151b28';
-        ctx.strokeStyle = '#9aa8c4';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.ellipse(-1, 0, 8.2, 9.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        // Hat band
-        ctx.fillStyle = '#c99543';
-        ctx.beginPath();
-        ctx.arc(-1, 0, 4.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#1c2436';
-        ctx.beginPath();
-        ctx.arc(-1.5, 0, 3.2, 0, Math.PI * 2);
-        ctx.fill();
+        px(ctx, x - 5, by - 7, 10, 2, '#1c2433');
+        px(ctx, x - 3, by - 10, 6, 3, '#253147');
+        px(ctx, x - 3, by - 8, 6, 1, '#d99843'); // brass hatband
+        px(ctx, x - 2, by - 10, 3, 1, '#445878');
 
-        ctx.restore();
+        // Held brass lantern extended toward aimAngle!
+        const lx = Math.round(x + Math.cos(this.aimAngle) * 7);
+        const ly = Math.round(by - 2 + Math.sin(this.aimAngle) * 5);
+        const oilRatio = C.clamp(this.oil / this.maxOil, 0, 1);
+        // Handle
+        px(ctx, lx - 1, ly - 3, 3, 1, '#c99543');
+        // Brass casing
+        px(ctx, lx - 2, ly - 2, 5, 5, '#8f6127');
+        // Glowing warm orange flame inside glass
+        px(ctx, lx - 1, ly - 1, 3, 3, oilRatio > 0.05 ? '#ffaa38' : '#4a3d33');
+        if (oilRatio > 0.05) {
+          px(ctx, lx, ly - 1, 1, 2, '#fff4b8');
+        }
+
         ctx.restore();
       }
     };

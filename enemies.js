@@ -7,11 +7,10 @@
     stalker: {
       radius: 11.5,
       patrolSpeed: 64,
-      chaseSpeed: 118,
+      chaseSpeed: 116,
       fleeSpeed: 132,
       aggroRange: 175,
-      eyeColor: '#ff5263',
-      bodyColor: '#13131f'
+      eyeColor: '#ff5263'
     },
     wisp: {
       radius: 9.5,
@@ -19,8 +18,7 @@
       chaseSpeed: 104,
       fleeSpeed: 145,
       aggroRange: 210,
-      eyeColor: '#b57cff',
-      bodyColor: '#251a3d'
+      eyeColor: '#c98aff'
     },
     warden: {
       radius: 14.5,
@@ -28,10 +26,14 @@
       chaseSpeed: 88,
       fleeSpeed: 72,
       aggroRange: 165,
-      eyeColor: '#ff9642',
-      bodyColor: '#24181a'
+      eyeColor: '#ff9642'
     }
   };
+
+  function px(ctx, x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h));
+  }
 
   function createEnemy(def) {
     const spec = SPECS[def.type] || SPECS.stalker;
@@ -46,7 +48,7 @@
       speedScale: def.speedScale || 1,
       waypoints: def.waypoints,
       wpIndex: 1 % def.waypoints.length,
-      state: 'patrol', // patrol | chase | flee | stunned
+      state: 'patrol',
       stateTimer: 0,
       stunTimer: 0,
       facing: 0,
@@ -57,7 +59,6 @@
         const occluders = level.occluders;
         const walls = level.walls;
 
-        // Tick stun first
         if (this.stunTimer > 0) {
           this.stunTimer = Math.max(0, this.stunTimer - dt);
           this.state = 'stunned';
@@ -86,10 +87,23 @@
             occluders
           );
 
-        // Determine if near a lit brazier (safe sanctuary against stalkers & wisps)
+        // Repel creatures away from BOTH lit braziers AND the roaring central campfire!
         let repelX = 0;
         let repelY = 0;
         let insideSafeZone = false;
+
+        if (level.campfire) {
+          const cf = level.campfire;
+          const cd = C.dist(this.x, this.y, cf.x, cf.y);
+          const safeR = this.type === 'warden' ? 92 : cf.safeRadius;
+          if (cd < safeR && cd > 0.001) {
+            insideSafeZone = true;
+            const push = (safeR - cd) / safeR;
+            repelX += ((this.x - cf.x) / cd) * push * 1.4;
+            repelY += ((this.y - cf.y) / cd) * push * 1.4;
+          }
+        }
+
         for (let i = 0; i < braziers.length; i++) {
           const b = braziers[i];
           if (!b.lit) continue;
@@ -103,14 +117,12 @@
           }
         }
 
-        // State machine
         let targetX = this.waypoints[this.wpIndex].x;
         let targetY = this.waypoints[this.wpIndex].y;
         let speed = this.spec.patrolSpeed * this.speedScale;
 
         if (this.type === 'stalker') {
           if (inLanternBeam) {
-            // Stalkers recoil from direct lantern light!
             this.state = 'flee';
             this.stateTimer = 0.9;
           } else if (this.stateTimer > 0 && this.state === 'flee') {
@@ -134,7 +146,6 @@
             speed = this.spec.chaseSpeed * this.speedScale * (oilRatio < 0.15 ? 1.18 : 1.0);
           }
         } else if (this.type === 'wisp') {
-          // Moth-Wisps are drawn toward light! They circle & drain lantern oil quickly.
           if (oilRatio > 0.05 && distToPlayer < this.spec.aggroRange && hasLOS && !insideSafeZone) {
             this.state = 'chase';
             const orbitAngle = Math.atan2(this.y - player.y, this.x - player.x) + dt * 2.2;
@@ -145,7 +156,6 @@
             this.state = 'patrol';
           }
         } else if (this.type === 'warden') {
-          // Armored Warden Shade shrugs off normal lantern beam (slowed slightly) and stalks relentlessly.
           if (distToPlayer < this.spec.aggroRange && hasLOS && !insideSafeZone) {
             this.state = 'chase';
             targetX = player.x;
@@ -156,7 +166,6 @@
           }
         }
 
-        // Advance patrol waypoint
         if (this.state === 'patrol') {
           if (C.dist(this.x, this.y, targetX, targetY) < 12) {
             this.wpIndex = (this.wpIndex + 1) % this.waypoints.length;
@@ -165,7 +174,6 @@
           }
         }
 
-        // Steering + gentle repulsion from lit braziers
         let dx = targetX - this.x;
         let dy = targetY - this.y;
         const d = Math.hypot(dx, dy);
@@ -174,18 +182,17 @@
           dy /= d;
         }
         if (insideSafeZone) {
-          dx += repelX * 2.2;
-          dy += repelY * 2.2;
+          dx += repelX * 2.5;
+          dy += repelY * 2.5;
           const nd = Math.hypot(dx, dy) || 1;
           dx /= nd;
           dy /= nd;
-          speed = Math.max(speed, 95);
+          speed = Math.max(speed, 102);
         }
 
         this.vx = C.lerp(this.vx, dx * speed, C.clamp(dt * 8, 0, 1));
         this.vy = C.lerp(this.vy, dy * speed, C.clamp(dt * 8, 0, 1));
 
-        // Slight ghostly bob perpendicular for wisps
         if (this.type === 'wisp') {
           this.vx += Math.sin(time * 5 + this.seed) * 14 * dt;
           this.vy += Math.cos(time * 4.5 + this.seed) * 14 * dt;
@@ -199,7 +206,6 @@
           this.facing = C.lerpAngle(this.facing, Math.atan2(this.vy, this.vx), C.clamp(dt * 10, 0, 1));
         }
 
-        // Interactions with player
         let oilDrain = 0;
         let hitPlayer = false;
         if (this.type === 'wisp') {
@@ -213,112 +219,88 @@
         return { oilDrain, hitPlayer };
       },
 
+      /**
+       * Crisp pixel-art forest creatures drawn in 480x280 native pixel space!
+       */
       drawBody(ctx, time) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        const pulse = Math.sin(time * 5 + this.seed) * 1.6;
+        const x = Math.floor(this.x * 0.5);
+        const y = Math.floor(this.y * 0.5);
+        const f = Math.floor(time * 7 + this.seed) % 2;
 
+        ctx.save();
         if (this.stunTimer > 0) {
-          ctx.globalAlpha = 0.55 + Math.sin(time * 24) * 0.25;
+          ctx.globalAlpha = Math.floor(time * 16) % 2 === 0 ? 0.45 : 0.9;
         }
 
         if (this.type === 'stalker') {
-          // Wispy dark-cloak shadow creature
-          ctx.fillStyle = this.spec.bodyColor;
-          ctx.beginPath();
-          ctx.arc(0, 0, this.radius + pulse * 0.4, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.strokeStyle = this.state === 'flee' ? 'rgba(255, 198, 120, 0.55)' : 'rgba(220, 74, 96, 0.45)';
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-
-          // Trailing shadow tendrils
-          ctx.fillStyle = 'rgba(18, 16, 30, 0.72)';
-          for (let i = -1; i <= 1; i++) {
-            const tx = -Math.cos(this.facing) * 11 + Math.sin(this.facing) * (i * 5);
-            const ty = -Math.sin(this.facing) * 11 - Math.cos(this.facing) * (i * 5) + Math.sin(time * 8 + i) * 2;
-            ctx.beginPath();
-            ctx.arc(tx, ty, 5 - Math.abs(i), 0, Math.PI * 2);
-            ctx.fill();
-          }
+          // Shadow wolf / prowler cloak silhouette
+          px(ctx, x - 5, y + 3, 10, 3, 'rgba(4, 8, 18, 0.55)');
+          px(ctx, x - 5, y - 4, 10, 7, '#111629');
+          px(ctx, x - 4, y - 6, 8, 8, '#1a1f36');
+          // Pointed wolf-spirit ears
+          px(ctx, x - 4, y - 8, 2, 3, '#252942');
+          px(ctx, x + 2, y - 8, 2, 3, '#252942');
+          // Wispy tail pixels
+          px(ctx, x - 6 + f, y + 1, 2, 3, '#101424');
+          px(ctx, x + 4 - f, y + 1, 2, 3, '#101424');
         } else if (this.type === 'wisp') {
-          // Fluttering spectral moth-wisp
-          const flap = Math.sin(time * 20 + this.seed) * 0.45 + 0.7;
-          ctx.rotate(this.facing);
-          ctx.fillStyle = 'rgba(166, 114, 245, 0.55)';
-          ctx.beginPath();
-          ctx.ellipse(-2, -8 * flap, 8, 5, -0.35, 0, Math.PI * 2);
-          ctx.ellipse(-2, 8 * flap, 8, 5, 0.35, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = this.spec.bodyColor;
-          ctx.beginPath();
-          ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#d3b2ff';
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
+          // Fluttering pixel forest moth
+          const wingY = f === 0 ? -2 : 0;
+          px(ctx, x - 7, y + wingY, 5, 4, '#6b3fb5');
+          px(ctx, x - 6, y + wingY, 3, 2, '#b382ff');
+          px(ctx, x + 2, y + wingY, 5, 4, '#6b3fb5');
+          px(ctx, x + 3, y + wingY, 3, 2, '#b382ff');
+          px(ctx, x - 2, y - 2, 4, 5, '#2b1b47');
+          px(ctx, x - 1, y - 1, 2, 2, '#dfc4ff');
         } else if (this.type === 'warden') {
-          // Heavy hooded bronze-iron shade
-          ctx.fillStyle = 'rgba(0,0,0,0.5)';
-          ctx.beginPath();
-          ctx.ellipse(0, 8, 16, 9, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = this.spec.bodyColor;
-          ctx.beginPath();
-          ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#b46f43';
-          ctx.lineWidth = 2.4;
-          ctx.stroke();
-
-          ctx.rotate(this.facing);
-          ctx.fillStyle = '#4c3227';
-          ctx.fillRect(-5, -13, 10, 26);
-          ctx.strokeStyle = '#d98f52';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(-5, -13, 10, 26);
+          // Towering antlered forest warden shade
+          px(ctx, x - 7, y + 5, 14, 4, 'rgba(4, 8, 18, 0.6)');
+          // Antlers!
+          px(ctx, x - 7, y - 12, 2, 4, '#6e5240');
+          px(ctx, x - 5, y - 10, 2, 2, '#8a6952');
+          px(ctx, x + 5, y - 12, 2, 4, '#6e5240');
+          px(ctx, x + 3, y - 10, 2, 2, '#8a6952');
+          // Broad cloak & bark shoulder plates
+          px(ctx, x - 6, y - 6, 12, 11, '#1e1821');
+          px(ctx, x - 7, y - 4, 14, 6, '#382a2a');
+          px(ctx, x - 5, y - 8, 10, 4, '#292026');
+          // Moss accents on shoulders
+          px(ctx, x - 7, y - 5, 3, 2, '#2d5c50');
+          px(ctx, x + 4, y - 5, 3, 2, '#2d5c50');
         }
 
         ctx.restore();
       },
 
       /**
-       * Drawn AFTER the darkness mask so menacing eyes glint unmistakably in shadow!
+       * Glowing pixel eyes rendered on top of darkness for clear nocturnal telegraphing.
        */
       drawEyes(ctx, time) {
-        const blink = Math.sin(time * 2.1 + this.seed * 3) > 0.985;
-        if (blink) return;
+        if (Math.sin(time * 2.1 + this.seed * 3) > 0.985) return;
 
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.rotate(this.facing);
+        const x = Math.floor(this.x * 0.5);
+        const y = Math.floor(this.y * 0.5);
+        const lookX = Math.round(Math.cos(this.facing) * 1.4);
+        const eyeCol = this.stunTimer > 0 ? '#ffe89c' : this.spec.eyeColor;
 
-        const ex = this.type === 'warden' ? 7 : 4.5;
-        const spread = this.type === 'warden' ? 4.5 : 3.4;
-        const size = this.stunTimer > 0 ? 1.5 : (this.state === 'chase' ? 2.6 : 2.1);
-
-        ctx.fillStyle = this.stunTimer > 0 ? '#ffe59c' : this.spec.eyeColor;
-        ctx.shadowColor = this.stunTimer > 0 ? '#ffe59c' : this.spec.eyeColor;
-        ctx.shadowBlur = this.state === 'chase' ? 10 : 6;
-
-        ctx.beginPath();
-        ctx.arc(ex, -spread, size, 0, Math.PI * 2);
-        ctx.arc(ex, spread, size, 0, Math.PI * 2);
-        ctx.fill();
+        if (this.type === 'warden') {
+          px(ctx, x - 3 + lookX, y - 5, 2, 2, eyeCol);
+          px(ctx, x + 1 + lookX, y - 5, 2, 2, eyeCol);
+        } else if (this.type === 'wisp') {
+          px(ctx, x - 2, y - 1, 1, 1, eyeCol);
+          px(ctx, x + 1, y - 1, 1, 1, eyeCol);
+        } else {
+          px(ctx, x - 2 + lookX, y - 3, 1, 2, eyeCol);
+          px(ctx, x + 1 + lookX, y - 3, 1, 2, eyeCol);
+        }
 
         if (this.stunTimer > 0) {
-          // Spinning halo stars while stunned
-          ctx.shadowBlur = 0;
-          ctx.strokeStyle = 'rgba(255, 226, 154, 0.8)';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(0, 0, this.radius + 5, time * 5, time * 5 + Math.PI * 1.4);
-          ctx.stroke();
+          // Tiny spinning stun spark pixels
+          const sx = Math.round(Math.cos(time * 7) * 5);
+          const sy = Math.round(Math.sin(time * 7) * 2) - 8;
+          px(ctx, x + sx, y + sy, 2, 1, '#fff0ad');
+          px(ctx, x - sx, y + sy, 1, 1, '#ffaa38');
         }
-        ctx.restore();
       }
     };
   }
