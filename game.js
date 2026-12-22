@@ -8,15 +8,16 @@
   function loadProgress() {
     try {
       const raw = localStorage.getItem(PROGRESS_KEY);
-      if (!raw) return { unlockedUpTo: 1, completed: [], levelBest: {} };
+      if (!raw) return { unlockedUpTo: 1, completed: [], levelBest: {}, levelRatings: {} };
       const parsed = JSON.parse(raw);
       return {
         unlockedUpTo: Math.max(1, Math.min(NW.Levels.TOTAL_CAMPAIGN_NIGHTS, parseInt(parsed.unlockedUpTo, 10) || 1)),
         completed: Array.isArray(parsed.completed) ? parsed.completed : [],
-        levelBest: parsed.levelBest && typeof parsed.levelBest === 'object' ? parsed.levelBest : {}
+        levelBest: parsed.levelBest && typeof parsed.levelBest === 'object' ? parsed.levelBest : {},
+        levelRatings: parsed.levelRatings && typeof parsed.levelRatings === 'object' ? parsed.levelRatings : {}
       };
     } catch (_e) {
-      return { unlockedUpTo: 1, completed: [], levelBest: {} };
+      return { unlockedUpTo: 1, completed: [], levelBest: {}, levelRatings: {} };
     }
   }
 
@@ -87,6 +88,7 @@
     let doubleWave = { index: 0, nextTimer: 0 };
     let tripleWave = { index: 0, nextTimer: 0 };
     let sunriseState = { phase: 1, waveIndex: 0, nextTimer: 0 };
+    let nightStats = { survivalPts: 0, resourcePts: 0, defencePts: 0, campHitsTaken: 0, playerHitsTaken: 0, banished: 0, survivalTickAccum: 0 };
     let score = 0;
     let nightStartScore = 0;
     let bestScore = loadBestScore();
@@ -125,7 +127,7 @@
         }
       },
       onResetProgress: () => {
-        progress = { unlockedUpTo: 1, completed: [], levelBest: {} };
+        progress = { unlockedUpTo: 1, completed: [], levelBest: {}, levelRatings: {} };
         saveProgress(progress);
         ui.renderLevelSelect(progress);
         ui.showToast('PROGRESS RESET', 1800);
@@ -268,6 +270,7 @@
       doubleWave = { index: 0, nextTimer: 0 };
       tripleWave = { index: 0, nextTimer: 0 };
       sunriseState = { phase: 1, waveIndex: 0, nextTimer: 0 };
+      nightStats = { survivalPts: 0, resourcePts: 0, defencePts: 0, campHitsTaken: 0, playerHitsTaken: 0, banished: 0, survivalTickAccum: 0 };
       if (!keepScore) {
         score = 0;
         inventory = { wood: 0, fuel: 0, repair: 0 };
@@ -525,18 +528,54 @@
       }
     }
 
+    function addPoints(pts, category) {
+      score += pts;
+      if (category === 'survival') nightStats.survivalPts += pts;
+      else if (category === 'resource') nightStats.resourcePts += pts;
+      else if (category === 'defence') nightStats.defencePts += pts;
+    }
+
+    function computePerformanceRating(campHpRatio, fuelRatio, hpRatio, campHits, banishedCount) {
+      // Weighted 0..100 performance score across all 5 nights
+      let ratingScore =
+        campHpRatio * 34 +
+        fuelRatio * 20 +
+        hpRatio * 22 +
+        Math.min(14, banishedCount * 2.5) +
+        (campHits === 0 ? 15 : Math.max(0, 10 - campHits * 3));
+      ratingScore = C.clamp(Math.round(ratingScore), 0, 100);
+
+      if (ratingScore >= 90) return { grade: 'S', label: 'LEGENDARY WATCH', score: ratingScore };
+      if (ratingScore >= 76) return { grade: 'A', label: 'STALWART GUARD', score: ratingScore };
+      if (ratingScore >= 60) return { grade: 'B', label: 'STEADY WATCH', score: ratingScore };
+      if (ratingScore >= 44) return { grade: 'C', label: 'SURVIVOR', score: ratingScore };
+      return { grade: 'D', label: 'CLOSE CALL', score: ratingScore };
+    }
+
     function handleNightCleared() {
-      const timeBonus = Math.max(50, Math.round((level.parSeconds - elapsedNight) * 4));
-      const oilBonus = Math.round(player.oil * 2);
-      const hpBonus = player.hp * 75;
-      const bonus = timeBonus + oilBonus + hpBonus;
-      score += bonus;
+      const cfHp = level.campfire ? level.campfire.hp : 100;
+      const cfFuel = level.campfire ? level.campfire.fuel : 100;
+      const campBonus = Math.round(cfHp * 2.5 + cfFuel * 1.5);
+      const flawlessBonus = nightStats.campHitsTaken === 0 ? 250 : 0;
+      const vitBonus = player.hp * 75 + Math.round(player.oil);
+      const totalBonus = campBonus + flawlessBonus + vitBonus;
+      score += totalBonus;
+
+      const nightFinalScore = nightStats.survivalPts + nightStats.resourcePts + nightStats.defencePts + totalBonus;
+      const rating = computePerformanceRating(
+        cfHp / (level.campfire ? level.campfire.maxHp : 100),
+        cfFuel / (level.campfire ? level.campfire.maxFuel : 100),
+        player.hp / player.maxHp,
+        nightStats.campHitsTaken,
+        nightStats.banished
+      );
+
       if (score > bestScore) {
         bestScore = score;
         saveBestScore(bestScore);
       }
 
-      // Mark this night completed & unlock the next night immediately!
+      // Mark this night completed, unlock next, and save best score & rating!
       if (!progress.completed.includes(currentNight)) {
         progress.completed.push(currentNight);
       }
@@ -544,33 +583,44 @@
       if (nextUnlock > progress.unlockedUpTo) {
         progress.unlockedUpTo = nextUnlock;
       }
-      const nightRunScore = Math.max(0, score - nightStartScore);
       const prevBest = progress.levelBest[currentNight] || 0;
-      if (nightRunScore > prevBest) {
-        progress.levelBest[currentNight] = nightRunScore;
+      if (nightFinalScore > prevBest) {
+        progress.levelBest[currentNight] = nightFinalScore;
+      }
+      const gradeOrder = { D: 1, C: 2, B: 3, A: 4, S: 5 };
+      const prevGrade = progress.levelRatings[currentNight];
+      if (!prevGrade || (gradeOrder[rating.grade] || 0) >= (gradeOrder[prevGrade] || 0)) {
+        progress.levelRatings[currentNight] = rating.grade;
       }
       saveProgress(progress);
 
       ui.sound.play('victory');
       syncHUD();
 
+      const summaryStats = {
+        elapsed: elapsedNight,
+        oil: player.oil,
+        survivalPts: nightStats.survivalPts,
+        resourcePts: nightStats.resourcePts,
+        defencePts: nightStats.defencePts,
+        campBonus,
+        flawlessBonus,
+        vitBonus,
+        nightFinalScore,
+        rating,
+        nightsCleared: currentNight,
+        hp: player.hp,
+        maxHp: player.maxHp,
+        score,
+        bestScore
+      };
+
       if (currentNight === NW.Levels.TOTAL_CAMPAIGN_NIGHTS) {
         mode = 'victory';
-        ui.showVictory({
-          nightsCleared: currentNight,
-          hp: player.hp,
-          maxHp: player.maxHp,
-          score,
-          bestScore
-        });
+        ui.showVictory(summaryStats);
       } else {
         mode = 'levelComplete';
-        ui.showLevelComplete(level, {
-          elapsed: elapsedNight,
-          oil: player.oil,
-          bonus,
-          score
-        });
+        ui.showLevelComplete(level, summaryStats);
       }
     }
 
@@ -746,7 +796,7 @@
       res.collected = true;
       const rScale = level && level.resourceRespawnScale ? level.resourceRespawnScale : 1.0;
       res.respawnTimer = Math.round((res.type === 'wood' ? 28 : (res.type === 'fuel' ? 32 : 36)) * rScale);
-      score += 35;
+      addPoints(40, 'resource');
       tutorial.collected++;
 
       if (res.type === 'wood') {
@@ -787,6 +837,7 @@
         cf.fuel = Math.min(cf.maxFuel, cf.fuel + 22);
         cf.hp = Math.min(cf.maxHp, cf.hp + 4);
         cf.stokeFlash = 0.4;
+        addPoints(30, 'defence');
         addParticles(cf.x, cf.y, 18, '#ffb85c', 35, 130, 0.3, 0.75);
         addFloatingText(cf.x, cf.y - 24, '+22 FUEL (WOOD)', '#ffe294');
         ui.sound.play('stoke');
@@ -800,6 +851,7 @@
         cf.fuel = Math.min(cf.maxFuel, cf.fuel + 34);
         player.oil = Math.min(player.maxOil, player.oil + 10);
         cf.stokeFlash = 0.48;
+        addPoints(30, 'defence');
         addParticles(cf.x, cf.y, 24, '#ffd478', 45, 150, 0.35, 0.85);
         addFloatingText(cf.x, cf.y - 24, '+34 FUEL', '#ffe294');
         ui.sound.play('stoke');
@@ -812,6 +864,7 @@
         inventory.repair--;
         cf.hp = Math.min(cf.maxHp, cf.hp + 28);
         cf.stokeFlash = 0.45;
+        addPoints(35, 'defence');
         addParticles(cf.x, cf.y, 20, '#7cd1a0', 35, 130, 0.3, 0.8);
         addFloatingText(cf.x, cf.y - 24, '+28 CAMP HP', '#b5f5cc');
         ui.sound.play('repair');
@@ -853,7 +906,7 @@
       }
       el.lit = true;
       el.timer = el.duration;
-      score += 80;
+      addPoints(80, 'defence');
       addParticles(el.x, el.y, 18, '#ffe294', 35, 130, 0.3, 0.75);
       addFloatingText(el.x, el.y - 20, '+80 LANTERN LIT!', '#fff0b3');
       shake(3.5, 0.14);
@@ -893,7 +946,7 @@
       }
       def.hp = Math.min(def.maxHp, def.hp + gain);
       def.repairFlash = 0.45;
-      score += 95;
+      addPoints(95, 'defence');
       addParticles(def.x, def.y, 16, '#8ff0b8', 30, 120, 0.25, 0.65);
       addFloatingText(def.x, def.y - 18, `+${gain} REPAIRED`, '#b5f5cc');
       ui.sound.play('repair');
@@ -1036,8 +1089,9 @@
             ui.sound.play('damage');
           } else {
             player.defendFlash = 0.22;
+            addPoints(25, 'defence');
             addParticles(player.x, player.y, 10, '#ffe59c', 35, 115, 0.2, 0.45);
-            addFloatingText(player.x, player.y - 18, 'DEFLECTED!', '#ffe89c');
+            addFloatingText(player.x, player.y - 18, '+25 DEFLECTED!', '#ffe89c');
             ui.sound.play('block');
           }
         }
@@ -1157,6 +1211,14 @@
 
     function updatePlaying(dt) {
       elapsedNight += dt;
+
+      // Award steady survival points (+2 PTS every second survived!)
+      nightStats.survivalTickAccum += dt;
+      if (nightStats.survivalTickAccum >= 1.0) {
+        const secs = Math.floor(nightStats.survivalTickAccum);
+        nightStats.survivalTickAccum -= secs;
+        addPoints(secs * 2, 'survival');
+      }
 
       // Gradual 3-phase difficulty escalation in Level 5 (Until Sunrise!)
       if (level.sunriseMode) {
@@ -1329,7 +1391,7 @@
           b.progress = Math.min(1, b.progress + dt * 1.45);
           if (b.progress >= 1) {
             b.lit = true;
-            score += 150;
+            addPoints(150, 'defence');
             player.oil = Math.min(player.maxOil, player.oil + 12);
             if (level.campfire) {
               level.campfire.fuel = Math.min(level.campfire.maxFuel, level.campfire.fuel + 15);
@@ -1372,28 +1434,29 @@
               level.campfire.fuel = Math.min(level.campfire.maxFuel, level.campfire.fuel + 18);
               level.campfire.stokeFlash = 0.25;
             }
-            score += 50;
+            addPoints(50, 'resource');
             ui.sound.play('oil');
             addParticles(res.x, res.y, 12, '#ffca6b', 25, 85, 0.25, 0.55);
             addFloatingText(res.x, res.y - 14, '+LIGHT / +FUEL', '#ffe294');
           } else if (res.type === 'key') {
-            score += 200;
+            addPoints(200, 'resource');
             ui.sound.play('key');
             addParticles(res.x, res.y, 18, '#8af0e6', 35, 115, 0.3, 0.7);
             addFloatingText(res.x, res.y - 14, '+200 KEY', '#9ff7ee');
             justChangedObjective = true;
           } else if (res.type === 'flare') {
             player.flares = Math.min(player.maxFlares, player.flares + 1);
-            score += 75;
+            addPoints(75, 'resource');
             ui.sound.play('flarePickup');
             addParticles(res.x, res.y, 12, '#ff9966', 25, 90, 0.25, 0.6);
             addFloatingText(res.x, res.y - 14, '+1 FLARE', '#ffd1a8');
           } else if (res.type === 'elixir') {
             if (player.hp < player.maxHp) {
               player.hp++;
+              addPoints(60, 'resource');
               addFloatingText(res.x, res.y - 14, '+1 VIT', '#ffadb5');
             } else {
-              score += 120;
+              addPoints(120, 'resource');
               addFloatingText(res.x, res.y - 14, '+120', '#ffadb5');
             }
             ui.sound.play('elixir');
@@ -1452,7 +1515,8 @@
         }
 
         if (result.banishedNow) {
-          score += e.spec.scoreValue;
+          addPoints(e.spec.scoreValue, 'defence');
+          nightStats.banished++;
           tutorial.banished++;
           if (level.tutorialMode) {
             tutorial.nextSpawnTimer = 5.5;
@@ -1487,6 +1551,7 @@
 
         if (result.hitCamp && level.campfire) {
           const cf = level.campfire;
+          nightStats.campHitsTaken++;
           cf.hp = Math.max(0, cf.hp - result.hitCamp.hpDamage);
           cf.fuel = Math.max(0, cf.fuel - result.hitCamp.fuelDrain);
           cf.damageFlash = 0.38;
@@ -1535,6 +1600,7 @@
             player.oil = Math.max(0, player.oil - 6);
             player.defendFlash = 0.28;
             player.invulnTimer = 0.38;
+            addPoints(35, 'defence');
             e.vx = -nx * 235;
             e.vy = -ny * 235;
             e.stunTimer = e.type === 'warden' ? 1.4 : 2.1;
@@ -1542,10 +1608,11 @@
             player.vy = ny * 65;
 
             addParticles((player.x + e.x) * 0.5, (player.y + e.y) * 0.5, 16, '#ffe59c', 50, 175, 0.2, 0.55);
-            addFloatingText(player.x, player.y - 20, 'BLOCKED!', '#ffe89c');
+            addFloatingText(player.x, player.y - 20, '+35 BLOCKED!', '#ffe89c');
             shake(5, 0.18);
             ui.sound.play('block');
           } else {
+            nightStats.playerHitsTaken++;
             player.hp -= 1;
             player.invulnTimer = 1.6;
             player.vx = nx * 195;
@@ -2057,8 +2124,10 @@
       progress: {
         unlockedUpTo: progress.unlockedUpTo,
         completed: [...progress.completed],
-        levelBest: { ...progress.levelBest }
+        levelBest: { ...progress.levelBest },
+        levelRatings: { ...progress.levelRatings }
       },
+      nightStats: { ...nightStats },
       player: player ? {
         x: Math.round(player.x),
         y: Math.round(player.y),

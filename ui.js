@@ -352,6 +352,7 @@
       const unlockedUpTo = progress.unlockedUpTo || 1;
       const completedSet = new Set(progress.completed || []);
       const levelBests = progress.levelBest || {};
+      const levelRatings = progress.levelRatings || {};
 
       els.levelGrid.innerHTML = LEVEL_META.map((info) => {
         const isCompleted = completedSet.has(info.night);
@@ -359,8 +360,12 @@
         const statusCls = isCompleted ? 'completed' : (isUnlocked ? 'unlocked' : 'locked');
         const badgeCls = isCompleted ? 'status-completed' : (isUnlocked ? 'status-unlocked' : 'status-locked');
         const badgeLabel = isCompleted ? '✓ COMPLETED' : (isUnlocked ? 'PLAY' : '🔒 LOCKED');
+        const rank = levelRatings[info.night];
+        const rankHtml = isCompleted && rank
+          ? `<span class="lc-rank rank-${rank}" title="Best Rating: ${rank}">${rank}</span>`
+          : '';
         const footerLeft = levelBests[info.night] ? `BEST ${levelBests[info.night]}` : (isUnlocked ? 'READY' : `CLEAR NIGHT ${info.night - 1}`);
-        const footerRight = isCompleted ? 'REPLAY →' : (isUnlocked ? 'ENTER →' : '');
+        const footerRight = isCompleted ? `REPLAY →${rankHtml}` : (isUnlocked ? 'ENTER →' : '');
 
         return `<button class="level-card ${statusCls}" type="button" data-night="${info.night}" ${isUnlocked ? '' : 'disabled'} aria-label="Night ${info.roman}: ${info.name} (${badgeLabel})">
           <div class="lc-top">
@@ -497,27 +502,47 @@
       }
     }
 
+    function buildRatingBreakdownHTML(stats) {
+      const r = stats.rating || { grade: 'B', label: 'STEADY WATCH' };
+      const rows = [
+        { label: 'Survival Points', val: `+${stats.survivalPts}` },
+        { label: 'Resource Gathering', val: `+${stats.resourcePts}` },
+        { label: 'Camp Defence Actions', val: `+${stats.defencePts}` },
+        { label: 'Camp Health & Fuel Bonus', val: `+${stats.campBonus}`, bonus: true }
+      ];
+      if (stats.flawlessBonus > 0) {
+        rows.push({ label: 'Flawless Camp Defence', val: `+${stats.flawlessBonus}`, bonus: true });
+      }
+      if (stats.vitBonus > 0) {
+        rows.push({ label: 'Vitality & Light Bonus', val: `+${stats.vitBonus}`, bonus: true });
+      }
+      const listHtml = rows.map((row) => (
+        `<div class="bd-row${row.bonus ? ' bonus' : ''}"><span>${row.label}</span><strong>${row.val}</strong></div>`
+      )).join('') +
+        `<div class="bd-row total"><span>Night Final Score</span><strong>${stats.nightFinalScore}</strong></div>` +
+        `<div class="bd-row"><span>Campaign Total</span><strong>${stats.score}</strong></div>`;
+
+      return `<div class="rating-banner">
+          <div class="rating-grade grade-${r.grade}">${r.grade}</div>
+          <div class="rating-meta">
+            <div class="rating-kicker">Performance Rating</div>
+            <div class="rating-title">${r.label}</div>
+          </div>
+        </div>
+        <div class="breakdown-list">${listHtml}</div>`;
+    }
+
     function showLevelComplete(level, stats) {
       els.completeKicker.textContent = level.name.toUpperCase();
       els.completeHeading.textContent = `NIGHT ${level.roman} CLEARED`;
-      renderSummary(els.completeSummary, [
-        { label: 'Time', value: `${Math.round(stats.elapsed)}s` },
-        { label: 'Oil Left', value: `${Math.round(stats.oil)}%` },
-        { label: 'Night Bonus', value: `+${stats.bonus}` },
-        { label: 'Total Score', value: String(stats.score) }
-      ]);
+      els.completeSummary.innerHTML = buildRatingBreakdownHTML(stats);
       setMode('levelComplete');
     }
 
     function showVictory(stats) {
       const heading = els.victoryOverlay.querySelector('.overlay-heading');
       if (heading) heading.textContent = 'SUNRISE REACHED';
-      renderSummary(els.victorySummary, [
-        { label: 'Nights Cleared', value: String(stats.nightsCleared) },
-        { label: 'Best Score', value: String(stats.bestScore) },
-        { label: 'Health Left', value: `${stats.hp} / ${stats.maxHp}` },
-        { label: 'Final Score', value: String(stats.score) }
-      ]);
+      els.victorySummary.innerHTML = buildRatingBreakdownHTML(stats);
       setMode('victory');
     }
 

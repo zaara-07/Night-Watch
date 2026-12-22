@@ -970,6 +970,141 @@ html, body {
   color: var(--amber-hot);
 }
 
+/* ---------- Performance Rating Medal & Score Breakdown ---------- */
+.rating-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-brass);
+  margin-bottom: 2px;
+}
+
+.rating-grade {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.rating-grade.grade-S {
+  background: linear-gradient(135deg, #ffe79a 0%, #f59e2d 100%);
+  color: #1c1205;
+  box-shadow: 0 0 18px rgba(255, 200, 72, 0.6);
+}
+
+.rating-grade.grade-A {
+  background: linear-gradient(135deg, #8ff7c0 0%, #2eb872 100%);
+  color: #092014;
+  box-shadow: 0 0 14px rgba(89, 212, 140, 0.45);
+}
+
+.rating-grade.grade-B {
+  background: linear-gradient(135deg, #ffd175 0%, #cf8430 100%);
+  color: #1a1106;
+}
+
+.rating-grade.grade-C {
+  background: linear-gradient(135deg, #9ec4f0 0%, #4e78a8 100%);
+  color: #0b1624;
+}
+
+.rating-grade.grade-D {
+  background: linear-gradient(135deg, #f2949c 0%, #b8424d 100%);
+  color: #1f0a0c;
+}
+
+.rating-meta {
+  text-align: left;
+}
+
+.rating-kicker {
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.rating-title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--amber-hot);
+}
+
+.breakdown-list {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(6, 12, 24, 0.55);
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+}
+
+.bd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bd-row strong {
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+.bd-row.bonus strong {
+  color: #96f2be;
+}
+
+.bd-row.total {
+  margin-top: 4px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border-brass);
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  color: var(--amber-hot);
+}
+
+.bd-row.total strong {
+  color: var(--amber-hot);
+  font-size: 1.02rem;
+}
+
+.lc-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  margin-left: 5px;
+  background: rgba(255, 214, 118, 0.2);
+  color: var(--amber-hot);
+  border: 1px solid rgba(255, 214, 118, 0.45);
+}
+
+.lc-rank.rank-S { background: #ffd166; color: #1d1205; border-color: #fff2b8; }
+.lc-rank.rank-A { background: #6ce8a8; color: #092014; border-color: #c8ffe0; }
+
 .overlay-actions {
   display: flex;
   flex-wrap: wrap;
