@@ -81,13 +81,18 @@
       const oilRatio = C.clamp(player.oil / player.maxOil, 0, 1);
       const flicker = getLanternFlicker(player, time);
 
-      // Rich dark-blue night ambient darkness (deeper in Level 3 thick moving fog!)
+      // Rich dark-blue night ambient darkness (gradually lifts toward warm rose-gold sunrise at dawn!)
       const fogBoost = level.thickFog ? 0.08 : 0;
       const visScale = level.visibilityScale || 1.0;
-      const darknessAlpha = C.clamp(0.84 + fogBoost - dawnProgress * 0.16 - (state.mode === 'title' ? 0.12 : 0), 0.54, 0.92);
-      const rCol = Math.round(C.lerp(7, 20, dawnProgress));
-      const gCol = Math.round(C.lerp(16, 32, dawnProgress));
-      const bCol = Math.round(C.lerp(38, 62, dawnProgress));
+      const sunriseAmt = state.sunriseGlow || 0; // 0 in deep night -> 1 at 6:00 AM sunrise!
+      const darknessAlpha = C.clamp(
+        0.84 + fogBoost - dawnProgress * 0.16 - sunriseAmt * 0.42 - (state.mode === 'title' ? 0.12 : 0),
+        0.28,
+        0.92
+      );
+      const rCol = Math.round(C.lerp(C.lerp(7, 20, dawnProgress), 148, sunriseAmt));
+      const gCol = Math.round(C.lerp(C.lerp(16, 32, dawnProgress), 84, sunriseAmt));
+      const bCol = Math.round(C.lerp(C.lerp(38, 62, dawnProgress), 68, sunriseAmt));
 
       lctx.save();
       lctx.setTransform(1, 0, 0, 1, 0, 0);

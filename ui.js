@@ -399,7 +399,9 @@
 
       els.brazierCount.textContent = `${snapshot.litBraziers} / ${snapshot.totalBraziers}`;
       els.keyCount.textContent = `${snapshot.keysCollected} / ${snapshot.totalKeys}`;
-      if (snapshot.survivalRemaining !== null && snapshot.survivalRemaining !== undefined) {
+      if (snapshot.useClockDisplay) {
+        els.clockDisplay.textContent = formatClock(snapshot.dawnProgress);
+      } else if (snapshot.survivalRemaining !== null && snapshot.survivalRemaining !== undefined) {
         const secs = Math.max(0, Math.ceil(snapshot.survivalRemaining));
         const mm = Math.floor(secs / 60);
         const ss = String(secs % 60).padStart(2, '0');
@@ -429,6 +431,8 @@
     }
 
     function showVictory(stats) {
+      const heading = els.victoryOverlay.querySelector('.overlay-heading');
+      if (heading) heading.textContent = 'SUNRISE REACHED';
       renderSummary(els.victorySummary, [
         { label: 'Nights Cleared', value: String(stats.nightsCleared) },
         { label: 'Best Score', value: String(stats.bestScore) },

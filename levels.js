@@ -428,9 +428,9 @@
       ],
       braziers: [
         { col: 2.0, row: 3.5 },
-        { col: 20.5, row: 2.0 },
+        { col: 21.4, row: 1.5 },
         { col: 2.0, row: 9.5 },
-        { col: 20.5, row: 11.2 }
+        { col: 21.4, row: 11.6 }
       ],
       resources: [
         // Challenging perimeter placement past moving logs & storm orbs!
@@ -551,6 +551,198 @@
           type: 'orb',
           radius: 13,
           speed: 96,
+          points: [
+            { col: 19.4, row: 8.0 },
+            { col: 19.4, row: 5.2 }
+          ]
+        }
+      ],
+      hazards: [
+        { type: 'briar', col: 6.8, row: 11.2, radius: 18 },
+        { type: 'briar', col: 16.2, row: 1.9, radius: 18 }
+      ]
+    },
+    {
+      name: 'Until Sunrise',
+      nightNumber: 5,
+      parSeconds: 180,
+      survivalSeconds: 180,
+      sunriseMode: true,
+      heavyRain: true,
+      windEnabled: true,
+      unstableFire: true,
+      thickFog: true,
+      visibilityScale: 0.80,
+      flashlightHalfCone: 0.37,
+      campBurnRate: 1.35, // gradually escalates across 3 phases to 1.90/s!
+      resourceRespawnScale: 2.25, // limited supplies!
+      maxActiveTargets: 4,
+      map: [
+        'TTTTTTTTTTT,,TTTTTTTTTTT', // 0
+        'T..........,,..........T', // 1
+        'T..R...,,..,,..,,...R..T', // 2
+        'T..,,,T..,,,,..T,,,..T.T', // 3
+        'T..,,,..,.,,,,,.,..,R..T', // 4
+        'T..,,,..,.,,,,,.,...,,,T', // 5
+        'T..,,,,,.,,,,,,.,,,,,,.T', // 6
+        'T..,,,,,.,,,,,,.,,,,,,.T', // 7
+        'T..,,,..,.,,,,,.,...,,,T', // 8
+        'T..,,,..,.,,,,,.,..,R..T', // 9
+        'T..,,,T..,,,,..T,,,..T.T', // 10
+        'T..R...,,..,,..,,...R..T', // 11
+        'T..........,,..........T', // 12
+        'TTTTTTTTTTTTTTTTTTTTTTTT'  // 13
+      ],
+      playerSpawn: { col: 11.5, row: 8.2, aimAngle: -Math.PI * 0.5 },
+      gate: { col: 11, row: 1, wTiles: 2, hTiles: 0.7 },
+      campfire: { col: 11.5, row: 6.5 },
+      props: [
+        { type: 'tent', col: 9.8, row: 5.5 },
+        { type: 'woodpile', col: 13.3, row: 5.5 },
+        { type: 'benchH', col: 11.5, row: 7.45 },
+        { type: 'benchV', col: 10.45, row: 6.5 },
+        { type: 'crate', col: 13.1, row: 7.4 }
+      ],
+      defencePoints: [
+        { id: 's5_def_n', label: 'N', col: 11.5, row: 4.1 },
+        { id: 's5_def_s', label: 'S', col: 11.5, row: 9.1 },
+        { id: 's5_def_w', label: 'W', col: 8.2,  row: 6.5 },
+        { id: 's5_def_e', label: 'E', col: 14.8, row: 6.5 }
+      ],
+      emergencyLanterns: [
+        { col: 7.6, row: 4.6 },
+        { col: 15.4, row: 4.6 },
+        { col: 7.6, row: 8.4 },
+        { col: 15.4, row: 8.4 }
+      ],
+      braziers: [
+        { col: 2.0, row: 3.5 },
+        { col: 21.4, row: 1.5 },
+        { col: 2.0, row: 9.5 },
+        { col: 21.4, row: 11.6 }
+      ],
+      // Limited supplies — every trip out into the storm counts!
+      resources: [
+        { type: 'wood', col: 1.8, row: 5.5 },
+        { type: 'wood', col: 21.2, row: 6.5 },
+        { type: 'fuel', col: 1.8, row: 7.8 },
+        { type: 'fuel', col: 19.2, row: 6.5 },
+        { type: 'fuel', col: 11.5, row: 11.6 },
+        { type: 'repair', col: 4.8, row: 1.8 },
+        { type: 'repair', col: 18.2, row: 11.6 },
+        { type: 'flare', col: 6.5, row: 6.5 },
+        { type: 'elixir', col: 11.5, row: 2.2 }
+      ],
+      enemies: [
+        {
+          type: 'stalker',
+          approach: 'W',
+          initialDelay: 2.2,
+          speedScale: 0.96,
+          waypoints: [
+            { col: 3.5, row: 6.5 }, { col: 5.5, row: 6.5 }
+          ]
+        },
+        {
+          type: 'stalker',
+          approach: 'E',
+          initialDelay: 3.0,
+          speedScale: 0.96,
+          waypoints: [
+            { col: 19.5, row: 6.5 }, { col: 17.5, row: 6.5 }
+          ]
+        }
+      ],
+      sunriseWaves: [
+        // Phase 1 (12 AM – 2 AM): 2 simultaneous targets
+        {
+          phase: 1, label: 'WEST & EAST',
+          targets: [
+            { type: 'stalker', approach: 'W', col: 3.5, row: 6.5, speedScale: 0.98 },
+            { type: 'wisp',    approach: 'E', col: 19.5, row: 6.5, speedScale: 1.0 }
+          ]
+        },
+        {
+          phase: 1, label: 'NORTH & SOUTH',
+          targets: [
+            { type: 'stalker', approach: 'N', col: 11.5, row: 1.9, speedScale: 1.0 },
+            { type: 'stalker', approach: 'S', col: 11.5, row: 11.4, speedScale: 1.0 }
+          ]
+        },
+        // Phase 2 (2 AM – 4 AM): 3 simultaneous targets
+        {
+          phase: 2, label: 'W, E & N',
+          targets: [
+            { type: 'stalker', approach: 'W', col: 3.5, row: 6.5, speedScale: 1.08 },
+            { type: 'wisp',    approach: 'E', col: 19.5, row: 6.5, speedScale: 1.1 },
+            { type: 'warden',  approach: 'N', col: 11.5, row: 1.9, speedScale: 1.06 }
+          ]
+        },
+        {
+          phase: 2, label: 'S, W & E',
+          targets: [
+            { type: 'warden',  approach: 'S', col: 11.5, row: 11.4, speedScale: 1.08 },
+            { type: 'wisp',    approach: 'W', col: 3.5, row: 6.5, speedScale: 1.12 },
+            { type: 'stalker', approach: 'E', col: 19.5, row: 6.5, speedScale: 1.1 }
+          ]
+        },
+        // Phase 3 (4 AM – 6 AM): 4 simultaneous targets from ALL flanks!
+        {
+          phase: 3, label: 'N, S, E & W',
+          targets: [
+            { type: 'warden',  approach: 'N', col: 11.5, row: 1.9, speedScale: 1.16 },
+            { type: 'stalker', approach: 'S', col: 11.5, row: 11.4, speedScale: 1.16 },
+            { type: 'wisp',    approach: 'E', col: 19.5, row: 6.5, speedScale: 1.18 },
+            { type: 'stalker', approach: 'W', col: 3.5, row: 6.5, speedScale: 1.16 }
+          ]
+        },
+        {
+          phase: 3, label: 'NW, NE, SW & SE',
+          targets: [
+            { type: 'stalker', approach: 'NW', col: 5.0, row: 1.9, speedScale: 1.18 },
+            { type: 'wisp',    approach: 'NE', col: 18.0, row: 1.9, speedScale: 1.2 },
+            { type: 'stalker', approach: 'SW', col: 5.0, row: 11.4, speedScale: 1.18 },
+            { type: 'warden',  approach: 'SE', col: 18.0, row: 11.4, speedScale: 1.16 }
+          ]
+        }
+      ],
+      movingObstacles: [
+        {
+          w: 22, h: 48, speed: 68,
+          points: [
+            { col: 5.2, row: 4.8 },
+            { col: 5.2, row: 8.4 }
+          ]
+        },
+        {
+          w: 22, h: 48, speed: 72,
+          points: [
+            { col: 17.6, row: 8.4 },
+            { col: 17.6, row: 4.8 }
+          ]
+        },
+        {
+          w: 52, h: 20, speed: 64,
+          points: [
+            { col: 9.2, row: 2.8 },
+            { col: 13.8, row: 2.8 }
+          ]
+        }
+      ],
+      movingHazards: [
+        {
+          type: 'orb',
+          radius: 13,
+          speed: 90,
+          points: [
+            { col: 3.6, row: 5.0 },
+            { col: 3.6, row: 8.4 }
+          ]
+        },
+        {
+          type: 'orb',
+          radius: 13,
+          speed: 92,
           points: [
             { col: 19.4, row: 8.0 },
             { col: 19.4, row: 5.2 }
@@ -1058,6 +1250,18 @@
       };
     });
 
+    const sunriseWaves = (def.sunriseWaves || []).map((sw) => ({
+      phase: sw.phase || 1,
+      label: sw.label,
+      targets: sw.targets.map((t) => ({
+        type: t.type,
+        approach: t.approach,
+        x: t.col * TS + TS * 0.5,
+        y: t.row * TS + TS * 0.5,
+        speedScale: t.speedScale || 1.0
+      }))
+    }));
+
     const backdropCanvas = buildBackdropCanvas(grid, def.gate, def.campfire);
     const grassTufts = buildGrassTufts(grid);
 
@@ -1071,6 +1275,7 @@
       doubleTroubleMode: cycle === 0 && Boolean(def.doubleTroubleMode),
       fogLevelMode: cycle === 0 && Boolean(def.fogLevelMode),
       stormLevelMode: cycle === 0 && Boolean(def.stormLevelMode),
+      sunriseMode: cycle === 0 && Boolean(def.sunriseMode),
       heavyRain: Boolean(def.heavyRain),
       windEnabled: Boolean(def.windEnabled),
       unstableFire: Boolean(def.unstableFire),
@@ -1082,6 +1287,7 @@
       tutorialSpawns,
       wavePairs,
       tripleWaves,
+      sunriseWaves,
       emergencyLanterns,
       defencePoints,
       movingObstacles,

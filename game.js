@@ -62,6 +62,7 @@
     let tutorial = { step: 1, aimed: false, banished: 0, collected: 0, usedAtCamp: false, spawnIndex: 0, nextSpawnTimer: 0 };
     let doubleWave = { index: 0, nextTimer: 0 };
     let tripleWave = { index: 0, nextTimer: 0 };
+    let sunriseState = { phase: 1, waveIndex: 0, nextTimer: 0 };
     let score = 0;
     let nightStartScore = 0;
     let bestScore = loadBestScore();
@@ -223,6 +224,7 @@
       tutorial = { step: 1, aimed: false, banished: 0, collected: 0, usedAtCamp: false, spawnIndex: 0, nextSpawnTimer: 0 };
       doubleWave = { index: 0, nextTimer: 0 };
       tripleWave = { index: 0, nextTimer: 0 };
+      sunriseState = { phase: 1, waveIndex: 0, nextTimer: 0 };
       if (!keepScore) {
         score = 0;
         inventory = { wood: 0, fuel: 0, repair: 0 };
@@ -355,6 +357,7 @@
         keysCollected: counts.keysCollected,
         totalKeys: counts.totalKeys,
         survivalRemaining,
+        useClockDisplay: Boolean(level.sunriseMode),
         dawnProgress: level.survivalSeconds > 0 ? C.clamp(elapsedNight / level.survivalSeconds, 0, 1) : getDawnProgress(),
         score,
         bestScore
@@ -437,6 +440,24 @@
             { label: `Targets: ${dirText}`, done: activeDirs.length === 0 },
             { label: `Defences intact: ${intactDef}/${totDef}`, done: intactDef === totDef },
             { label: `Survive timer (${mm}:${ss})`, done: secsLeft <= 0 }
+          ]
+        });
+      } else if (mode === 'playing' && level.sunriseMode) {
+        const secsLeft = Math.max(0, Math.ceil(level.survivalSeconds - elapsedNight));
+        const mm = Math.floor(secsLeft / 60);
+        const ss = String(secsLeft % 60).padStart(2, '0');
+        const activeDirs = enemies.filter((en) => !en.banished).map((en) => en.approach);
+        const dirText = activeDirs.length > 0 ? activeDirs.join(' + ') : 'Wave incoming';
+        const intactDef = (level.defencePoints || []).filter((d) => d.hp >= d.maxHp * 0.35).length;
+        const totDef = (level.defencePoints || []).length;
+        ui.updateTutorial({
+          active: true,
+          kicker: `FINAL NIGHT · UNTIL SUNRISE (P${sunriseState.phase}/3)`,
+          text: 'All threats converge! Manage limited supplies & hold the camp until 6:00 AM.',
+          checks: [
+            { label: `Targets (${activeDirs.length}): ${dirText}`, done: activeDirs.length === 0 },
+            { label: `Defences: ${intactDef}/${totDef} intact`, done: intactDef === totDef },
+            { label: `Sunrise in ${mm}:${ss}`, done: secsLeft <= 0 }
           ]
         });
       } else {
@@ -1036,8 +1057,49 @@
       }
     }
 
+    function spawnNextSunriseWave() {
+      if (!level || !level.sunriseWaves || level.sunriseWaves.length === 0) return;
+      const phaseWaves = level.sunriseWaves.filter((w) => w.phase === sunriseState.phase);
+      const pool = phaseWaves.length > 0 ? phaseWaves : level.sunriseWaves;
+      const wave = pool[sunriseState.waveIndex % pool.length];
+      sunriseState.waveIndex++;
+
+      enemies = wave.targets.map((spec, idx) => NW.Enemies.createEnemy({
+        type: spec.type,
+        approach: spec.approach,
+        speedScale: spec.speedScale || (0.98 + (sunriseState.phase - 1) * 0.08),
+        initialDelay: 1.2 + idx * 0.45,
+        waypoints: [
+          { x: spec.x, y: spec.y },
+          { x: spec.x + (spec.approach.includes('W') ? 36 : spec.approach.includes('E') ? -36 : 0), y: spec.y + (spec.approach.includes('N') ? 32 : spec.approach.includes('S') ? -32 : 0) }
+        ],
+        seed: sunriseState.waveIndex * 3.7 + idx * 1.9 + 0.2
+      }));
+      ui.showToast(`INCOMING: ${wave.label}!`, 2600);
+      ui.sound.play('spot');
+    }
+
     function updatePlaying(dt) {
       elapsedNight += dt;
+
+      // Gradual 3-phase difficulty escalation in Level 5 (Until Sunrise!)
+      if (level.sunriseMode) {
+        const newPhase = elapsedNight >= 120 ? 3 : (elapsedNight >= 60 ? 2 : 1);
+        if (newPhase > sunriseState.phase) {
+          sunriseState.phase = newPhase;
+          sunriseState.waveIndex = 0;
+          if (level.campfire) {
+            level.campfire.burnRate = newPhase === 2 ? 1.62 : 1.90;
+          }
+          if (newPhase === 2) {
+            ui.showToast('2:00 AM — THE STORM INTENSIFIES!', 3000);
+          } else {
+            ui.showToast('4:00 AM — HOLD UNTIL SUNRISE!', 3200);
+          }
+          ui.sound.play('thunder');
+          shake(5.5, 0.25);
+        }
+      }
 
       // Dynamic storm wind gusts (Level 4!)
       if (level.windEnabled) {
@@ -1324,6 +1386,8 @@
             tripleWave.nextTimer = 3.4;
           } else if (level.stormLevelMode && enemies.every((en) => en.banished)) {
             tripleWave.nextTimer = 2.6;
+          } else if (level.sunriseMode && enemies.every((en) => en.banished)) {
+            sunriseState.nextTimer = sunriseState.phase === 3 ? 2.4 : (sunriseState.phase === 2 ? 3.2 : 4.0);
           }
           addParticles(e.x, e.y, 22, '#ffe59c', 45, 165, 0.25, 0.72);
           addFloatingText(e.x, e.y - 16, `+${e.spec.scoreValue} BANISHED`, '#ffe89c');
@@ -1491,6 +1555,15 @@
         }
       }
 
+      // Level 5 (Until Sunrise): spawn escalating 2 → 3 → 4 simultaneous target waves!
+      if (level.sunriseMode && enemies.every((en) => en.banished)) {
+        if (sunriseState.nextTimer > 0) {
+          sunriseState.nextTimer -= dt;
+        } else {
+          spawnNextSunriseWave();
+        }
+      }
+
       nearbyResource = findNearbyCollectible();
       nearbyLantern = findNearbyEmergencyLantern();
       nearbyDefence = findNearbyDamagedDefence();
@@ -1574,7 +1647,10 @@
         pctx.stroke();
       }
 
-      // 9. Dark-blue night darkness + warm orange campfire lighting + raycast shadows
+      // 9. Dark-blue night darkness + warm orange campfire lighting + dawn sunrise glow!
+      const sunriseGlow = level.sunriseMode
+        ? C.clamp((elapsedNight - 110) / 70, 0, 1)
+        : 0;
       lighting.render(pctx, {
         mode,
         player,
@@ -1584,8 +1660,19 @@
         resources: level.resources,
         flares,
         time: totalTime,
-        dawnProgress: getDawnProgress()
+        dawnProgress: level.survivalSeconds > 0 ? C.clamp(elapsedNight / level.survivalSeconds, 0, 1) : getDawnProgress(),
+        sunriseGlow
       });
+
+      // Subtle warm golden sunrise band sweeping across the northern sky during final approach!
+      if (sunriseGlow > 0.02) {
+        const sunGrad = pctx.createLinearGradient(0, 0, 0, 120);
+        sunGrad.addColorStop(0, `rgba(255, 198, 124, ${(sunriseGlow * 0.36).toFixed(3)})`);
+        sunGrad.addColorStop(0.55, `rgba(240, 134, 92, ${(sunriseGlow * 0.16).toFixed(3)})`);
+        sunGrad.addColorStop(1, 'rgba(240, 134, 92, 0)');
+        pctx.fillStyle = sunGrad;
+        pctx.fillRect(0, 0, PIX_W, 120);
+      }
 
       // 10. Subtle drifting night mist / thick moving fog banks (Level 3!)
       for (let i = 0; i < mist.length; i++) {
@@ -1909,6 +1996,8 @@
       doubleTroubleWave: level && level.doubleTroubleMode ? doubleWave.index + 1 : 0,
       fogLevelWave: level && level.fogLevelMode ? tripleWave.index + 1 : 0,
       stormLevelMode: level ? Boolean(level.stormLevelMode) : false,
+      sunriseMode: level ? Boolean(level.sunriseMode) : false,
+      sunrisePhase: level && level.sunriseMode ? sunriseState.phase : 0,
       heavyRain: level ? Boolean(level.heavyRain) : false,
       windX: Number(wind.x.toFixed(2)),
       defencePoints: level && level.defencePoints ? level.defencePoints.map((d) => ({ label: d.label, hp: Math.round(d.hp) })) : [],
