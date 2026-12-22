@@ -442,12 +442,55 @@
     }
   }
 
+  /**
+   * Draws dynamic patrolling pixel-art Shadow Orb hazards with subtle lane dots.
+   */
+  function drawMovingHazards(ctx, movingHazards, time) {
+    if (!movingHazards || movingHazards.length === 0) return;
+    for (let i = 0; i < movingHazards.length; i++) {
+      const m = movingHazards[i];
+      // Faint dashed travel lane guide so players can read the hazard's sweep cleanly
+      if (m.points.length >= 2) {
+        const ax = m.points[0].x * 0.5;
+        const ay = m.points[0].y * 0.5;
+        const bx = m.points[1].x * 0.5;
+        const by = m.points[1].y * 0.5;
+        for (let t = 0; t <= 1; t += 0.25) {
+          px(ctx, ax + (bx - ax) * t - 1, ay + (by - ay) * t - 1, 2, 2, 'rgba(186, 118, 255, 0.34)');
+        }
+      }
+
+      const x = Math.floor(m.x * 0.5);
+      const y = Math.floor(m.y * 0.5);
+      const spin = Math.floor(time * 8 + m.seed) % 4;
+      const sx = spin === 0 ? -4 : (spin === 1 ? 0 : (spin === 2 ? 4 : 0));
+      const sy = spin === 0 ? 0 : (spin === 1 ? -4 : (spin === 2 ? 0 : 4));
+
+      // Ground dark halo
+      ctx.fillStyle = 'rgba(148, 66, 224, 0.32)';
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Swirling pixel shadow orb core
+      px(ctx, x - 4, y - 3, 8, 6, '#36194f');
+      px(ctx, x - 3, y - 4, 6, 8, '#36194f');
+      px(ctx, x - 3, y - 2, 6, 4, '#8338c9');
+      px(ctx, x - 2, y - 3, 4, 6, '#8338c9');
+      px(ctx, x - 1, y - 1, 2, 2, '#f2b8ff');
+      // Orbiting warning thorn sparks
+      px(ctx, x + sx, y + sy, 2, 2, '#ff7bc4');
+      px(ctx, x - sx, y - sy, 1, 1, '#d79bff');
+    }
+  }
+
   NW.Resources = {
     ITEM_COLORS,
     isInteractResource,
     getCounts,
     drawGrassTufts,
     drawHazards,
+    drawMovingHazards,
     drawProps,
     drawCampfire,
     drawBraziers,

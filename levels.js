@@ -94,9 +94,14 @@
       ]
     },
     {
-      name: 'The Split-Rail Woods',
+      name: 'Double Trouble',
       nightNumber: 2,
-      parSeconds: 80,
+      parSeconds: 85,
+      survivalSeconds: 85,
+      doubleTroubleMode: true,
+      maxActiveTargets: 2,
+      flashlightHalfCone: 0.42, // tighter precision beam (~48 deg) than Level 1 (~64 deg)!
+      campBurnRate: 1.32,
       map: [
         'TTTTTTTTTTT,,TTTTTTTTTTT', // 0
         'T..........,,..........T', // 1
@@ -130,8 +135,6 @@
         { col: 18.5, row: 10.5 }
       ],
       resources: [
-        { type: 'key', col: 11.5, row: 2.4 },
-        { type: 'key', col: 1.8, row: 6.5 },
         { type: 'wood', col: 8.5, row: 2.8 },
         { type: 'wood', col: 14.5, row: 10.2 },
         { type: 'wood', col: 14.8, row: 6.2 },
@@ -148,42 +151,73 @@
         {
           type: 'stalker',
           approach: 'W',
-          initialDelay: 3.5,
+          initialDelay: 2.0,
+          speedScale: 0.98,
           waypoints: [
-            { col: 5.2, row: 2.0 }, { col: 5.2, row: 11.0 },
-            { col: 1.8, row: 11.0 }, { col: 1.8, row: 2.0 }
+            { col: 3.5, row: 6.5 }, { col: 6.0, row: 6.5 }
           ]
         },
         {
           type: 'stalker',
           approach: 'E',
-          initialDelay: 6.5,
+          initialDelay: 2.8,
+          speedScale: 0.98,
           waypoints: [
-            { col: 17.8, row: 2.0 }, { col: 21.2, row: 2.0 },
-            { col: 21.2, row: 11.0 }, { col: 17.8, row: 11.0 }
+            { col: 19.5, row: 6.5 }, { col: 17.0, row: 6.5 }
+          ]
+        }
+      ],
+      wavePairs: [
+        {
+          label: 'WEST & EAST',
+          targets: [
+            { type: 'stalker', approach: 'W', col: 3.5, row: 6.5, speedScale: 1.0 },
+            { type: 'wisp',    approach: 'E', col: 19.5, row: 6.5, speedScale: 0.96 }
           ]
         },
         {
-          type: 'wisp',
-          approach: 'N',
-          initialDelay: 9.0,
-          waypoints: [
-            { col: 8.5, row: 2.2 }, { col: 14.5, row: 2.2 },
-            { col: 14.5, row: 10.8 }, { col: 8.5, row: 10.8 }
+          label: 'NORTH & SOUTH',
+          targets: [
+            { type: 'stalker', approach: 'N', col: 11.5, row: 2.2, speedScale: 1.02 },
+            { type: 'stalker', approach: 'S', col: 11.5, row: 11.2, speedScale: 1.0 }
           ]
         },
         {
-          type: 'warden',
-          approach: 'S',
-          initialDelay: 12.0,
-          waypoints: [
-            { col: 16.5, row: 5.5 }, { col: 16.5, row: 7.8 },
-            { col: 11.5, row: 10.8 }, { col: 6.8, row: 7.8 }
+          label: 'WEST & EAST',
+          targets: [
+            { type: 'wisp',    approach: 'W', col: 3.5, row: 6.5, speedScale: 1.02 },
+            { type: 'warden',  approach: 'E', col: 19.5, row: 6.5, speedScale: 0.96 }
+          ]
+        },
+        {
+          label: 'NORTH & SOUTH',
+          targets: [
+            { type: 'warden',  approach: 'N', col: 11.5, row: 2.2, speedScale: 0.98 },
+            { type: 'wisp',    approach: 'S', col: 11.5, row: 11.2, speedScale: 1.04 }
+          ]
+        }
+      ],
+      movingHazards: [
+        {
+          type: 'orb',
+          radius: 13,
+          speed: 74,
+          points: [
+            { col: 6.5, row: 5.3 },
+            { col: 6.5, row: 7.7 }
+          ]
+        },
+        {
+          type: 'orb',
+          radius: 13,
+          speed: 78,
+          points: [
+            { col: 16.5, row: 7.7 },
+            { col: 16.5, row: 5.3 }
           ]
         }
       ],
       hazards: [
-        { type: 'briar', col: 6.5, row: 6.5, radius: 18 },
         { type: 'briar', col: 17.5, row: 1.8, radius: 18 },
         { type: 'briar', col: 13.5, row: 11.2, radius: 18 }
       ]
@@ -620,7 +654,7 @@
       hp: 100,
       maxFuel: 100,
       fuel: 100,
-      burnRate: 1.05 + cycle * 0.12, // gentle drain; keep stoking with oil/wood or F key!
+      burnRate: (def.campBurnRate || 1.05) + cycle * 0.12,
       damageFlash: 0,
       stokeFlash: 0
     };
@@ -709,6 +743,35 @@
       speedScale: s.speedScale || 0.85
     }));
 
+    const wavePairs = (def.wavePairs || []).map((wp) => ({
+      label: wp.label,
+      targets: wp.targets.map((t) => ({
+        type: t.type,
+        approach: t.approach,
+        x: t.col * TS + TS * 0.5,
+        y: t.row * TS + TS * 0.5,
+        speedScale: t.speedScale || 1.0
+      }))
+    }));
+
+    const movingHazards = (def.movingHazards || []).map((mh, i) => {
+      const pts = mh.points.map((pt) => ({
+        x: pt.col * TS + TS * 0.5,
+        y: pt.row * TS + TS * 0.5
+      }));
+      return {
+        type: mh.type || 'orb',
+        x: pts[0].x,
+        y: pts[0].y,
+        radius: mh.radius || 13,
+        speed: mh.speed || 74,
+        points: pts,
+        targetIndex: 1 % pts.length,
+        hitCooldown: 0,
+        seed: i * 1.9 + 0.7
+      };
+    });
+
     const backdropCanvas = buildBackdropCanvas(grid, def.gate, def.campfire);
     const grassTufts = buildGrassTufts(grid);
 
@@ -719,8 +782,12 @@
       parSeconds: def.parSeconds,
       survivalSeconds: cycle === 0 && def.survivalSeconds ? def.survivalSeconds : 0,
       tutorialMode: cycle === 0 && Boolean(def.tutorialMode),
+      doubleTroubleMode: cycle === 0 && Boolean(def.doubleTroubleMode),
+      flashlightHalfCone: def.flashlightHalfCone || 0.56,
       maxActiveTargets: def.maxActiveTargets || 0,
       tutorialSpawns,
+      wavePairs,
+      movingHazards,
       cycle,
       grid,
       walls,

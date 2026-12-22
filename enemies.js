@@ -184,7 +184,7 @@
           this.burnFlash = 0.14;
           if (this.hp <= 0) {
             this.banished = true;
-            this.respawnTimer = level.tutorialMode ? 999 : (this.type === 'warden' ? 16 : 11.5);
+            this.respawnTimer = (level.tutorialMode || level.doubleTroubleMode) ? 999 : (this.type === 'warden' ? 16 : 11.5);
             return {
               oilDrain: 0,
               hitPlayer: false,

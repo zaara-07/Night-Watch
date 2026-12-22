@@ -54,6 +54,7 @@
     let nightStartInventory = { wood: 0, fuel: 0, repair: 0 };
     let nearbyResource = null;
     let tutorial = { step: 1, aimed: false, banished: 0, collected: 0, usedAtCamp: false, spawnIndex: 0, nextSpawnTimer: 0 };
+    let doubleWave = { index: 0, nextTimer: 0 };
     let score = 0;
     let nightStartScore = 0;
     let bestScore = loadBestScore();
@@ -185,6 +186,7 @@
       currentNight = nightNum;
       level = NW.Levels.loadLevel(nightNum);
       player = NW.Player.createPlayer(level.playerSpawn);
+      player.lanternHalfCone = level.flashlightHalfCone || 0.56;
       enemies = level.enemies.map((def) => NW.Enemies.createEnemy(def));
       flares = [];
       particles = [];
@@ -194,6 +196,7 @@
       lastCampAlertTime = -10;
       nearbyResource = null;
       tutorial = { step: 1, aimed: false, banished: 0, collected: 0, usedAtCamp: false, spawnIndex: 0, nextSpawnTimer: 0 };
+      doubleWave = { index: 0, nextTimer: 0 };
       if (!keepScore) {
         score = 0;
         inventory = { wood: 0, fuel: 0, repair: 0 };
@@ -357,6 +360,22 @@
             ]
           });
         }
+      } else if (mode === 'playing' && level.doubleTroubleMode) {
+        const secsLeft = Math.max(0, Math.ceil(level.survivalSeconds - elapsedNight));
+        const mm = Math.floor(secsLeft / 60);
+        const ss = String(secsLeft % 60).padStart(2, '0');
+        const activeDirs = enemies.filter((en) => !en.banished).map((en) => en.approach);
+        const dirText = activeDirs.length > 0 ? activeDirs.join(' + ') : 'Next wave soon';
+        ui.updateTutorial({
+          active: true,
+          kicker: 'LEVEL 2 · DOUBLE TROUBLE',
+          text: 'Defend two sides at once with your precision beam while dodging moving orbs.',
+          checks: [
+            { label: `Targets: ${dirText}`, done: activeDirs.length === 0 },
+            { label: `Moving hazards: ${(level.movingHazards || []).length} active`, done: false },
+            { label: `Survive timer (${mm}:${ss})`, done: secsLeft <= 0 }
+          ]
+        });
       } else {
         ui.updateTutorial(null);
       }
@@ -680,8 +699,69 @@
       ui.showToast(`SHADOW APPROACHING FROM ${spec.approach}`, 2000);
     }
 
+    function spawnNextDoubleTroubleWave() {
+      if (!level || !level.wavePairs || level.wavePairs.length === 0) return;
+      doubleWave.index = (doubleWave.index + 1) % level.wavePairs.length;
+      const pair = level.wavePairs[doubleWave.index];
+      enemies = pair.targets.map((spec, idx) => NW.Enemies.createEnemy({
+        type: spec.type,
+        approach: spec.approach,
+        speedScale: spec.speedScale || 1.0,
+        initialDelay: 1.4 + idx * 0.6,
+        waypoints: [
+          { x: spec.x, y: spec.y },
+          { x: spec.x + (spec.approach === 'W' ? 40 : spec.approach === 'E' ? -40 : 0), y: spec.y + (spec.approach === 'N' ? 35 : spec.approach === 'S' ? -35 : 0) }
+        ],
+        seed: doubleWave.index * 3.1 + idx * 1.7 + 0.4
+      }));
+      ui.showToast(`INCOMING: ${pair.label}!`, 2400);
+      ui.sound.play('spot');
+    }
+
+    function updateMovingHazards(dt) {
+      if (!level || !level.movingHazards) return;
+      for (let i = 0; i < level.movingHazards.length; i++) {
+        const m = level.movingHazards[i];
+        if (m.hitCooldown > 0) m.hitCooldown = Math.max(0, m.hitCooldown - dt);
+        const target = m.points[m.targetIndex];
+        const dx = target.x - m.x;
+        const dy = target.y - m.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 4) {
+          m.targetIndex = (m.targetIndex + 1) % m.points.length;
+        } else {
+          m.x += (dx / d) * m.speed * dt;
+          m.y += (dy / d) * m.speed * dt;
+        }
+
+        // Player collision with dynamic moving hazard (gentle knockback + brief slow + small light drain!)
+        if (mode === 'playing' && player && m.hitCooldown <= 0 && C.circlesOverlap(player.x, player.y, player.radius, m.x, m.y, m.radius)) {
+          m.hitCooldown = 1.1;
+          const pxDx = player.x - m.x;
+          const pxDy = player.y - m.y;
+          const pd = Math.hypot(pxDx, pxDy) || 1;
+          player.vx = (pxDx / pd) * 165;
+          player.vy = (pxDy / pd) * 165;
+          if (!player.canBlockAttack(m.x, m.y)) {
+            player.slowTimer = 1.25;
+            player.oil = Math.max(0, player.oil - 5);
+            addParticles(player.x, player.y, 12, '#d48cff', 30, 110, 0.25, 0.55);
+            addFloatingText(player.x, player.y - 18, 'SLOWED!', '#e6b8ff');
+            shake(4, 0.16);
+            ui.sound.play('damage');
+          } else {
+            player.defendFlash = 0.22;
+            addParticles(player.x, player.y, 10, '#ffe59c', 35, 115, 0.2, 0.45);
+            addFloatingText(player.x, player.y - 18, 'DEFLECTED!', '#ffe89c');
+            ui.sound.play('block');
+          }
+        }
+      }
+    }
+
     function updatePlaying(dt) {
       elapsedNight += dt;
+      updateMovingHazards(dt);
 
       if (input.pointerActive && level.tutorialMode) {
         tutorial.aimed = true;
@@ -910,6 +990,8 @@
           tutorial.banished++;
           if (level.tutorialMode) {
             tutorial.nextSpawnTimer = 5.5;
+          } else if (level.doubleTroubleMode && enemies.every((en) => en.banished)) {
+            doubleWave.nextTimer = 3.8;
           }
           addParticles(e.x, e.y, 22, '#ffe59c', 45, 165, 0.25, 0.72);
           addFloatingText(e.x, e.y - 16, `+${e.spec.scoreValue} BANISHED`, '#ffe89c');
@@ -1024,6 +1106,15 @@
         }
       }
 
+      // Level 2 (Double Trouble): spawn rotating twin-direction pairs!
+      if (level.doubleTroubleMode && enemies.every((en) => en.banished)) {
+        if (doubleWave.nextTimer > 0) {
+          doubleWave.nextTimer -= dt;
+        } else {
+          spawnNextDoubleTroubleWave();
+        }
+      }
+
       // Pairwise solid target-vs-target separation so raiders don't stack together
       for (let i = 0; i < enemies.length; i++) {
         const a = enemies[i];
@@ -1093,9 +1184,10 @@
       // 1. Static pixel-art forest, trees, rocks, fences, dirt trails & sky stars
       pctx.drawImage(level.backdropCanvas, 0, 0);
 
-      // 2. Animated swaying pixel grass blades & static Shadow Briar hazards
+      // 2. Animated swaying pixel grass blades, static briars & dynamic moving hazards
       NW.Resources.drawGrassTufts(pctx, level.grassTufts, totalTime);
       NW.Resources.drawHazards(pctx, level.hazards, totalTime);
+      NW.Resources.drawMovingHazards(pctx, level.movingHazards, totalTime);
 
       // 3. Timber Dawn Gate threshold
       NW.Resources.drawGate(pctx, level.gate, totalTime);
@@ -1200,6 +1292,56 @@
       vig.addColorStop(1, 'rgba(4, 9, 22, 0.38)');
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, C.WORLD_W, C.WORLD_H);
+
+      // Clear directional target indicators around the central camp (shows every active target's direction!)
+      if (mode === 'playing' && level.campfire) {
+        const cf = level.campfire;
+        const ringR = 54;
+        ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i < enemies.length; i++) {
+          const e = enemies[i];
+          if (e.banished) continue;
+          const dx = e.x - cf.x;
+          const dy = e.y - cf.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 46) continue;
+          const ang = Math.atan2(dy, dx);
+          const ix = cf.x + Math.cos(ang) * ringR;
+          const iy = cf.y + Math.sin(ang) * ringR;
+          const pulse = 0.72 + Math.sin(totalTime * 10 + e.seed) * 0.25;
+          const color = e.state === 'raid'
+            ? `rgba(255, 86, 98, ${pulse.toFixed(2)})`
+            : `rgba(255, 206, 96, ${pulse.toFixed(2)})`;
+
+          ctx.save();
+          ctx.translate(ix, iy);
+          ctx.rotate(ang);
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(7, 0);
+          ctx.lineTo(-4, -5);
+          ctx.lineTo(-2, 0);
+          ctx.lineTo(-4, 5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          // Tiny crisp direction tag behind arrow
+          if (e.approach) {
+            ctx.fillStyle = 'rgba(7, 14, 28, 0.78)';
+            const tx = cf.x + Math.cos(ang) * (ringR - 14);
+            const ty = cf.y + Math.sin(ang) * (ringR - 14);
+            ctx.beginPath();
+            ctx.arc(tx, ty, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = e.state === 'raid' ? '#ff99a2' : '#ffe6a1';
+            ctx.fillText(e.approach, tx, ty + 0.5);
+          }
+        }
+        ctx.textBaseline = 'alphabetic';
+      }
 
       // Crisp readable interaction prompt ([E] WOOD / FUEL / REPAIR or campfire use!)
       if (mode === 'playing') {
@@ -1375,6 +1517,8 @@
       } : null,
       gateOpen: level ? level.gate.open : false,
       tutorialStep: level && level.tutorialMode ? tutorial.step : 0,
+      doubleTroubleWave: level && level.doubleTroubleMode ? doubleWave.index + 1 : 0,
+      movingHazards: level && level.movingHazards ? level.movingHazards.map((m) => ({ x: Math.round(m.x), y: Math.round(m.y) })) : [],
       survivalRemaining: level && level.survivalSeconds > 0 ? Math.max(0, Math.round(level.survivalSeconds - elapsedNight)) : null,
       inventory: { ...inventory },
       campfire: level && level.campfire ? {

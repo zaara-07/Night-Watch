@@ -42,6 +42,7 @@
       flares: 2,
       flareCooldown: 0,
       invulnTimer: 0,
+      slowTimer: 0,
       // Animation state
       animState: 'idle', // 'idle' | 'walking' | 'defending'
       animTime: 0,
@@ -107,8 +108,12 @@
         this.defending = Boolean(input.defend);
         this.sprinting = this.moving && input.sprint && !this.defending && this.oil > 2;
 
-        // Smooth acceleration & crisp damping (modulated gently by hazard patches)
-        const slowFactor = speedMultiplier !== undefined ? speedMultiplier : 1.0;
+        // Smooth acceleration & crisp damping (modulated gently by static/moving hazards)
+        let slowFactor = speedMultiplier !== undefined ? speedMultiplier : 1.0;
+        if (this.slowTimer > 0) {
+          this.slowTimer = Math.max(0, this.slowTimer - dt);
+          slowFactor = Math.min(slowFactor, 0.58);
+        }
         let targetSpeed = this.baseSpeed;
         if (this.defending) targetSpeed = this.defendSpeed;
         else if (this.sprinting) targetSpeed = this.sprintSpeed;
