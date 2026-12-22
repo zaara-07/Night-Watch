@@ -81,8 +81,10 @@
       const oilRatio = C.clamp(player.oil / player.maxOil, 0, 1);
       const flicker = getLanternFlicker(player, time);
 
-      // Rich dark-blue night ambient darkness (slightly lifted on title screen & as dawn nears)
-      const darknessAlpha = C.clamp(0.84 - dawnProgress * 0.2 - (state.mode === 'title' ? 0.12 : 0), 0.54, 0.86);
+      // Rich dark-blue night ambient darkness (deeper in Level 3 thick moving fog!)
+      const fogBoost = level.thickFog ? 0.08 : 0;
+      const visScale = level.visibilityScale || 1.0;
+      const darknessAlpha = C.clamp(0.84 + fogBoost - dawnProgress * 0.16 - (state.mode === 'title' ? 0.12 : 0), 0.54, 0.92);
       const rCol = Math.round(C.lerp(7, 20, dawnProgress));
       const gCol = Math.round(C.lerp(16, 32, dawnProgress));
       const bCol = Math.round(C.lerp(38, 62, dawnProgress));
@@ -118,7 +120,7 @@
         const fuelRatio = C.clamp(cf.fuel / cf.maxFuel, 0, 1);
         const fStep = Math.floor(time * (fuelRatio > 0.3 ? 10 : 16));
         const cfFlick = Math.sin(fStep * 1.9) * 0.045 + Math.cos(fStep * 3.1) * 0.025;
-        const cfRad = Math.max(46, C.lerp(56, 232, Math.pow(fuelRatio, 0.68)) + cfFlick * 130);
+        const cfRad = Math.max(46, C.lerp(56, 232 * visScale, Math.pow(fuelRatio, 0.68)) + cfFlick * 130);
         const cfFan = traceFan(cf.x, cf.y, 0, Math.PI * 2, cfRad, 52, occluders);
 
         lctx.save();
@@ -186,6 +188,43 @@
         }
       }
 
+      // ---- 2b. Lit Emergency Lanterns (carve wide golden domes through thick fog!) ----
+      if (level.emergencyLanterns) {
+        for (let i = 0; i < level.emergencyLanterns.length; i++) {
+          const el = level.emergencyLanterns[i];
+          if (!el.lit) {
+            drawSteppedGlow(lctx, el.x, el.y, 44, [
+              { r: 0.45, color: 'rgba(255,255,255,0.34)' },
+              { r: 1.0, color: 'rgba(255,255,255,0.08)' }
+            ]);
+            continue;
+          }
+          const pulse = Math.sin(Math.floor(time * 9) * 1.3 + el.seed) * 0.04;
+          const fade = el.timer < 4 ? C.clamp(el.timer / 4, 0.35, 1) : 1;
+          const rad = (165 + pulse * 100) * fade;
+          const fan = traceFan(el.x, el.y, 0, Math.PI * 2, rad, 42, occluders);
+          lctx.save();
+          tracePolygonPath(lctx, el.x, el.y, fan, false);
+          lctx.clip();
+          drawSteppedGlow(lctx, el.x, el.y, rad, [
+            { r: 0.42, color: 'rgba(255,255,255,0.98)' },
+            { r: 0.72, color: 'rgba(255,255,255,0.68)' },
+            { r: 1.0, color: 'rgba(255,255,255,0.2)' }
+          ]);
+          lctx.restore();
+
+          tctx.save();
+          tracePolygonPath(tctx, el.x, el.y, fan, false);
+          tctx.clip();
+          drawSteppedGlow(tctx, el.x, el.y, rad, [
+            { r: 0.34, color: 'rgba(255, 224, 128, 0.3)' },
+            { r: 0.7, color: 'rgba(255, 154, 52, 0.16)' },
+            { r: 1.0, color: 'rgba(220, 96, 26, 0.07)' }
+          ]);
+          tctx.restore();
+        }
+      }
+
       // ---- 3. Collectible Resource Halos ----
       for (let i = 0; i < resources.length; i++) {
         const res = resources[i];
@@ -234,7 +273,7 @@
         lctx.restore();
 
         if (beamOn) {
-          const coneRange = player.getLanternRange() * flicker;
+          const coneRange = player.getLanternRange() * visScale * flicker;
           const halfCone = player.lanternHalfCone;
           const coneFan = traceFan(lx, ly, player.aimAngle - halfCone, player.aimAngle + halfCone, coneRange, 36, occluders);
 

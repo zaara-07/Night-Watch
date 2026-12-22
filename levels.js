@@ -223,9 +223,16 @@
       ]
     },
     {
-      name: 'The Timber Sanctuary',
+      name: 'The Fogbound Watch',
       nightNumber: 3,
-      parSeconds: 95,
+      parSeconds: 100,
+      survivalSeconds: 100,
+      fogLevelMode: true,
+      thickFog: true,
+      visibilityScale: 0.84,
+      flashlightHalfCone: 0.39, // tight ~45 deg beam in thick fog!
+      campBurnRate: 1.52,
+      maxActiveTargets: 3,
       map: [
         'TTTTTTTTTTT,,TTTTTTTTTTT', // 0
         'T..........,,..........T', // 1
@@ -252,23 +259,26 @@
         { type: 'benchV', col: 10.45, row: 6.5 },
         { type: 'crate', col: 13.1, row: 7.4 }
       ],
+      emergencyLanterns: [
+        { col: 7.8, row: 4.8 },
+        { col: 15.2, row: 4.8 },
+        { col: 7.8, row: 8.2 },
+        { col: 15.2, row: 8.2 }
+      ],
       braziers: [
         { col: 2.2, row: 3.5 },
         { col: 20.8, row: 3.5 },
         { col: 2.2, row: 9.5 },
-        { col: 20.8, row: 9.5 },
-        { col: 11.5, row: 2.4 }
+        { col: 20.8, row: 9.5 }
       ],
       resources: [
-        { type: 'key', col: 11.5, row: 11.2 },
-        { type: 'key', col: 1.8, row: 6.5 },
-        { type: 'key', col: 21.2, row: 6.5 },
         { type: 'wood', col: 8.5, row: 2.0 },
         { type: 'wood', col: 14.5, row: 11.2 },
         { type: 'wood', col: 14.8, row: 6.2 },
         { type: 'fuel', col: 14.5, row: 2.0 },
         { type: 'fuel', col: 8.5, row: 11.2 },
         { type: 'fuel', col: 8.2, row: 6.2 },
+        { type: 'fuel', col: 19.5, row: 6.5 },
         { type: 'repair', col: 4.8, row: 5.0 },
         { type: 'repair', col: 18.2, row: 8.2 },
         { type: 'flare', col: 7.2, row: 6.5 },
@@ -278,54 +288,89 @@
       enemies: [
         {
           type: 'stalker',
-          approach: 'NW',
-          initialDelay: 3.5,
+          approach: 'W',
+          initialDelay: 2.0,
+          speedScale: 1.04,
           waypoints: [
-            { col: 4.2, row: 1.8 }, { col: 10.0, row: 1.8 },
-            { col: 10.0, row: 4.3 }, { col: 4.2, row: 5.8 }
+            { col: 4.2, row: 6.5 }, { col: 6.2, row: 6.5 }
           ]
         },
         {
           type: 'stalker',
-          approach: 'SE',
-          initialDelay: 6.5,
+          approach: 'E',
+          initialDelay: 2.6,
+          speedScale: 1.04,
           waypoints: [
-            { col: 19.0, row: 1.8 }, { col: 19.0, row: 11.2 },
-            { col: 13.0, row: 11.2 }, { col: 13.0, row: 8.8 }
+            { col: 19.2, row: 6.5 }, { col: 17.2, row: 6.5 }
           ]
         },
         {
           type: 'wisp',
           approach: 'N',
-          initialDelay: 9.0,
+          initialDelay: 3.4,
+          speedScale: 1.06,
           waypoints: [
-            { col: 7.8, row: 4.3 }, { col: 15.2, row: 4.3 },
-            { col: 15.2, row: 8.8 }, { col: 7.8, row: 8.8 }
+            { col: 11.5, row: 2.2 }, { col: 11.5, row: 4.2 }
+          ]
+        }
+      ],
+      tripleWaves: [
+        {
+          label: 'W, E & N',
+          targets: [
+            { type: 'stalker', approach: 'W', col: 4.2, row: 6.5, speedScale: 1.06 },
+            { type: 'wisp',    approach: 'E', col: 19.2, row: 6.5, speedScale: 1.06 },
+            { type: 'stalker', approach: 'N', col: 11.5, row: 2.2, speedScale: 1.04 }
           ]
         },
         {
-          type: 'wisp',
-          approach: 'W',
-          initialDelay: 11.5,
-          waypoints: [
-            { col: 1.8, row: 4.8 }, { col: 4.5, row: 4.8 },
-            { col: 4.5, row: 8.2 }, { col: 1.8, row: 8.2 }
+          label: 'S, W & E',
+          targets: [
+            { type: 'warden',  approach: 'S', col: 11.5, row: 11.2, speedScale: 1.04 },
+            { type: 'wisp',    approach: 'W', col: 4.2, row: 6.5, speedScale: 1.08 },
+            { type: 'stalker', approach: 'E', col: 19.2, row: 6.5, speedScale: 1.08 }
           ]
         },
         {
-          type: 'warden',
-          approach: 'S',
-          initialDelay: 14.0,
-          waypoints: [
-            { col: 11.5, row: 4.2 }, { col: 16.2, row: 6.5 },
-            { col: 11.5, row: 9.0 }, { col: 6.8, row: 6.5 }
+          label: 'NW, NE & S',
+          targets: [
+            { type: 'stalker', approach: 'NW', col: 4.5, row: 2.0, speedScale: 1.08 },
+            { type: 'wisp',    approach: 'NE', col: 18.8, row: 2.0, speedScale: 1.1 },
+            { type: 'warden',  approach: 'S',  col: 11.5, row: 11.2, speedScale: 1.06 }
+          ]
+        },
+        {
+          label: 'N, E & SW',
+          targets: [
+            { type: 'warden',  approach: 'N',  col: 11.5, row: 2.2, speedScale: 1.08 },
+            { type: 'wisp',    approach: 'E',  col: 19.2, row: 6.5, speedScale: 1.12 },
+            { type: 'stalker', approach: 'SW', col: 4.5, row: 11.2, speedScale: 1.08 }
+          ]
+        }
+      ],
+      movingHazards: [
+        {
+          type: 'orb',
+          radius: 13,
+          speed: 86,
+          points: [
+            { col: 5.0, row: 5.0 },
+            { col: 5.0, row: 8.2 }
+          ]
+        },
+        {
+          type: 'orb',
+          radius: 13,
+          speed: 88,
+          points: [
+            { col: 18.0, row: 8.2 },
+            { col: 18.0, row: 5.0 }
           ]
         }
       ],
       hazards: [
-        { type: 'briar', col: 5.0, row: 6.5, radius: 18 },
-        { type: 'briar', col: 18.0, row: 6.5, radius: 18 },
-        { type: 'briar', col: 10.2, row: 10.5, radius: 18 }
+        { type: 'briar', col: 10.2, row: 10.5, radius: 18 },
+        { type: 'briar', col: 13.0, row: 2.5, radius: 18 }
       ]
     }
   ];
@@ -772,6 +817,28 @@
       };
     });
 
+    const emergencyLanterns = (def.emergencyLanterns || []).map((l, i) => ({
+      id: `el_${nightIndex}_${i}`,
+      x: l.col * TS + TS * 0.5,
+      y: l.row * TS + TS * 0.5,
+      radius: 10,
+      lit: false,
+      timer: 0,
+      duration: 24,
+      seed: i * 2.17 + 0.5
+    }));
+
+    const tripleWaves = (def.tripleWaves || []).map((tw) => ({
+      label: tw.label,
+      targets: tw.targets.map((t) => ({
+        type: t.type,
+        approach: t.approach,
+        x: t.col * TS + TS * 0.5,
+        y: t.row * TS + TS * 0.5,
+        speedScale: t.speedScale || 1.06
+      }))
+    }));
+
     const backdropCanvas = buildBackdropCanvas(grid, def.gate, def.campfire);
     const grassTufts = buildGrassTufts(grid);
 
@@ -783,10 +850,15 @@
       survivalSeconds: cycle === 0 && def.survivalSeconds ? def.survivalSeconds : 0,
       tutorialMode: cycle === 0 && Boolean(def.tutorialMode),
       doubleTroubleMode: cycle === 0 && Boolean(def.doubleTroubleMode),
+      fogLevelMode: cycle === 0 && Boolean(def.fogLevelMode),
+      thickFog: Boolean(def.thickFog),
+      visibilityScale: def.visibilityScale || 1.0,
       flashlightHalfCone: def.flashlightHalfCone || 0.56,
       maxActiveTargets: def.maxActiveTargets || 0,
       tutorialSpawns,
       wavePairs,
+      tripleWaves,
+      emergencyLanterns,
       movingHazards,
       cycle,
       grid,

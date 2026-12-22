@@ -53,8 +53,10 @@
     let inventory = { wood: 0, fuel: 0, repair: 0 };
     let nightStartInventory = { wood: 0, fuel: 0, repair: 0 };
     let nearbyResource = null;
+    let nearbyLantern = null;
     let tutorial = { step: 1, aimed: false, banished: 0, collected: 0, usedAtCamp: false, spawnIndex: 0, nextSpawnTimer: 0 };
     let doubleWave = { index: 0, nextTimer: 0 };
+    let tripleWave = { index: 0, nextTimer: 0 };
     let score = 0;
     let nightStartScore = 0;
     let bestScore = loadBestScore();
@@ -104,14 +106,16 @@
         });
       }
       mist = [];
-      for (let i = 0; i < 8; i++) {
+      const mistCount = level && level.thickFog ? 26 : 8;
+      for (let i = 0; i < mistCount; i++) {
         mist.push({
           x: Math.random() * PIX_W,
-          y: 35 + Math.random() * (PIX_H - 70),
-          w: 26 + Math.floor(Math.random() * 24),
-          h: 5 + Math.floor(Math.random() * 4),
-          vx: 3 + Math.random() * 4,
-          alpha: 0.04 + Math.random() * 0.04
+          y: 18 + Math.random() * (PIX_H - 36),
+          w: level && level.thickFog ? (42 + Math.floor(Math.random() * 54)) : (26 + Math.floor(Math.random() * 24)),
+          h: level && level.thickFog ? (10 + Math.floor(Math.random() * 12)) : (5 + Math.floor(Math.random() * 4)),
+          vx: (level && level.thickFog ? 7 : 3) + Math.random() * (level && level.thickFog ? 11 : 4),
+          alpha: (level && level.thickFog ? 0.14 : 0.04) + Math.random() * (level && level.thickFog ? 0.13 : 0.04),
+          phase: Math.random() * Math.PI * 2
         });
       }
     }
@@ -195,8 +199,10 @@
       elapsedNight = 0;
       lastCampAlertTime = -10;
       nearbyResource = null;
+      nearbyLantern = null;
       tutorial = { step: 1, aimed: false, banished: 0, collected: 0, usedAtCamp: false, spawnIndex: 0, nextSpawnTimer: 0 };
       doubleWave = { index: 0, nextTimer: 0 };
+      tripleWave = { index: 0, nextTimer: 0 };
       if (!keepScore) {
         score = 0;
         inventory = { wood: 0, fuel: 0, repair: 0 };
@@ -373,6 +379,24 @@
           checks: [
             { label: `Targets: ${dirText}`, done: activeDirs.length === 0 },
             { label: `Moving hazards: ${(level.movingHazards || []).length} active`, done: false },
+            { label: `Survive timer (${mm}:${ss})`, done: secsLeft <= 0 }
+          ]
+        });
+      } else if (mode === 'playing' && level.fogLevelMode) {
+        const secsLeft = Math.max(0, Math.ceil(level.survivalSeconds - elapsedNight));
+        const mm = Math.floor(secsLeft / 60);
+        const ss = String(secsLeft % 60).padStart(2, '0');
+        const activeDirs = enemies.filter((en) => !en.banished).map((en) => en.approach);
+        const dirText = activeDirs.length > 0 ? activeDirs.join(' + ') : 'Next wave soon';
+        const litEl = (level.emergencyLanterns || []).filter((l) => l.lit).length;
+        const totEl = (level.emergencyLanterns || []).length;
+        ui.updateTutorial({
+          active: true,
+          kicker: 'LEVEL 3 · FOGBOUND WATCH',
+          text: 'Thick fog limits sight! Light Emergency Lanterns [E] with Fuel and repel 3 threats.',
+          checks: [
+            { label: `Targets: ${dirText}`, done: activeDirs.length === 0 },
+            { label: `Lanterns lit: ${litEl}/${totEl}`, done: litEl >= 2 },
             { label: `Survive timer (${mm}:${ss})`, done: secsLeft <= 0 }
           ]
         });
@@ -628,6 +652,44 @@
       return true;
     }
 
+    function findNearbyEmergencyLantern() {
+      if (!level || !level.emergencyLanterns || !player) return null;
+      let best = null;
+      let bestDist = 48;
+      for (let i = 0; i < level.emergencyLanterns.length; i++) {
+        const el = level.emergencyLanterns[i];
+        if (el.lit) continue;
+        const d = C.dist(player.x, player.y, el.x, el.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = el;
+        }
+      }
+      return best;
+    }
+
+    function igniteEmergencyLantern(el) {
+      if (!el || el.lit) return false;
+      // Uses 1 Fuel canister (or 12 flashlight energy as fallback!)
+      if (inventory.fuel > 0) {
+        inventory.fuel--;
+      } else if (player.oil >= 12) {
+        player.oil = Math.max(0, player.oil - 12);
+      } else {
+        addFloatingText(el.x, el.y - 18, 'NEED FUEL!', '#ff9b7a');
+        return false;
+      }
+      el.lit = true;
+      el.timer = el.duration;
+      score += 80;
+      addParticles(el.x, el.y, 18, '#ffe294', 35, 130, 0.3, 0.75);
+      addFloatingText(el.x, el.y - 20, '+80 LANTERN LIT!', '#fff0b3');
+      shake(3.5, 0.14);
+      ui.sound.play('ignite');
+      syncHUD();
+      return true;
+    }
+
     function handleInteractKey() {
       if (mode !== 'playing' || !level || !player) return;
       // 1. Prioritize collecting nearby wood / fuel / repair supplies with E
@@ -636,7 +698,13 @@
         collectResourceNode(targetRes);
         return;
       }
-      // 2. Otherwise, if standing near the campfire, apply the most-needed supply!
+      // 2. Light nearby unlit Emergency Lantern with E (Level 3!)
+      const targetLantern = findNearbyEmergencyLantern();
+      if (targetLantern) {
+        igniteEmergencyLantern(targetLantern);
+        return;
+      }
+      // 3. Otherwise, if standing near the campfire, apply the most-needed supply!
       if (level.campfire && C.dist(player.x, player.y, level.campfire.x, level.campfire.y) <= 84) {
         const cf = level.campfire;
         if (cf.hp < cf.maxHp * 0.85 && inventory.repair > 0) {
@@ -759,9 +827,54 @@
       }
     }
 
+    function spawnNextTripleWave() {
+      if (!level || !level.tripleWaves || level.tripleWaves.length === 0) return;
+      tripleWave.index = (tripleWave.index + 1) % level.tripleWaves.length;
+      const wave = level.tripleWaves[tripleWave.index];
+      enemies = wave.targets.map((spec, idx) => NW.Enemies.createEnemy({
+        type: spec.type,
+        approach: spec.approach,
+        speedScale: spec.speedScale || 1.06,
+        initialDelay: 1.2 + idx * 0.5,
+        waypoints: [
+          { x: spec.x, y: spec.y },
+          { x: spec.x + (spec.approach.includes('W') ? 38 : spec.approach.includes('E') ? -38 : 0), y: spec.y + (spec.approach.includes('N') ? 34 : spec.approach.includes('S') ? -34 : 0) }
+        ],
+        seed: tripleWave.index * 4.1 + idx * 1.9 + 0.3
+      }));
+      ui.showToast(`INCOMING: ${wave.label}!`, 2600);
+      ui.sound.play('spot');
+    }
+
     function updatePlaying(dt) {
       elapsedNight += dt;
       updateMovingHazards(dt);
+
+      // Tick Emergency Lantern burn timers (Level 3!)
+      if (level.emergencyLanterns) {
+        for (let i = 0; i < level.emergencyLanterns.length; i++) {
+          const el = level.emergencyLanterns[i];
+          if (!el.lit) continue;
+          el.timer -= dt;
+          if (Math.random() < dt * 5) {
+            particles.push({
+              x: el.x + (Math.random() - 0.5) * 6,
+              y: el.y - 10,
+              vx: (Math.random() - 0.5) * 14,
+              vy: -16 - Math.random() * 18,
+              color: '#ffd478',
+              size: 1,
+              age: 0,
+              life: 0.45
+            });
+          }
+          if (el.timer <= 0) {
+            el.lit = false;
+            el.timer = 0;
+            addFloatingText(el.x, el.y - 18, 'LANTERN OUT', '#ffb088');
+          }
+        }
+      }
 
       if (input.pointerActive && level.tutorialMode) {
         tutorial.aimed = true;
@@ -992,6 +1105,8 @@
             tutorial.nextSpawnTimer = 5.5;
           } else if (level.doubleTroubleMode && enemies.every((en) => en.banished)) {
             doubleWave.nextTimer = 3.8;
+          } else if (level.fogLevelMode && enemies.every((en) => en.banished)) {
+            tripleWave.nextTimer = 3.4;
           }
           addParticles(e.x, e.y, 22, '#ffe59c', 45, 165, 0.25, 0.72);
           addFloatingText(e.x, e.y - 16, `+${e.spec.scoreValue} BANISHED`, '#ffe89c');
@@ -1150,7 +1265,17 @@
         if (shakeTime === 0) shakeIntensity = 0;
       }
 
+      // Level 3 (The Fogbound Watch): spawn rotating 3-direction waves!
+      if (level.fogLevelMode && enemies.every((en) => en.banished)) {
+        if (tripleWave.nextTimer > 0) {
+          tripleWave.nextTimer -= dt;
+        } else {
+          spawnNextTripleWave();
+        }
+      }
+
       nearbyResource = findNearbyCollectible();
+      nearbyLantern = findNearbyEmergencyLantern();
 
       updateAmbient(dt);
       syncHUD();
@@ -1196,8 +1321,9 @@
       NW.Resources.drawProps(pctx, level.props);
       NW.Resources.drawCampfire(pctx, level.campfire, totalTime);
 
-      // 5. Collectibles & trail braziers
+      // 5. Collectibles, Emergency Lanterns & trail braziers
       NW.Resources.drawResources(pctx, level.resources, totalTime, mode === 'playing' && nearbyResource ? nearbyResource.id : null);
+      NW.Resources.drawEmergencyLanterns(pctx, level.emergencyLanterns, totalTime, mode === 'playing' && nearbyLantern ? nearbyLantern.id : null);
       NW.Resources.drawBraziers(pctx, level.braziers, totalTime, mode === 'playing' ? player : null);
 
       // 6. Enemy bodies & Watchman player sprite (depth-sorted cleanly by Y!)
@@ -1241,11 +1367,19 @@
         dawnProgress: getDawnProgress()
       });
 
-      // 10. Subtle drifting night mist wisps
+      // 10. Subtle drifting night mist / thick moving fog banks (Level 3!)
       for (let i = 0; i < mist.length; i++) {
         const m = mist[i];
-        pctx.fillStyle = `rgba(110, 152, 206, ${m.alpha.toFixed(3)})`;
-        pctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.w, m.h);
+        const driftY = level.thickFog ? Math.sin(totalTime * 0.65 + (m.phase || 0)) * 3 : 0;
+        pctx.fillStyle = level.thickFog
+          ? `rgba(116, 146, 188, ${m.alpha.toFixed(3)})`
+          : `rgba(110, 152, 206, ${m.alpha.toFixed(3)})`;
+        pctx.fillRect(Math.floor(m.x), Math.floor(m.y + driftY), m.w, m.h);
+        if (level.thickFog) {
+          // Soft stepped inner fog core for atmospheric depth
+          pctx.fillStyle = `rgba(148, 176, 214, ${(m.alpha * 0.48).toFixed(3)})`;
+          pctx.fillRect(Math.floor(m.x + 6), Math.floor(m.y + 2 + driftY), Math.max(4, m.w - 12), Math.max(2, m.h - 4));
+        }
       }
 
       // 11. Glowing pixel eyes visible through dark blue forest shadows
@@ -1362,6 +1496,9 @@
           const lbl = `[E] ${nearbyResource.type.toUpperCase()}`;
           const col = nearbyResource.type === 'repair' ? '#8ff0b8' : (nearbyResource.type === 'wood' ? '#f0caa0' : '#ffe294');
           drawPrompt(nearbyResource.x, nearbyResource.y - 20, lbl, col);
+        } else if (nearbyLantern) {
+          const costLbl = inventory.fuel > 0 ? '[E] LIGHT LANTERN (1 FUEL)' : '[E] LIGHT LANTERN';
+          drawPrompt(nearbyLantern.x, nearbyLantern.y - 24, costLbl, '#ffe294');
         } else if (level.campfire && C.dist(player.x, player.y, level.campfire.x, level.campfire.y) <= 84) {
           const cf = level.campfire;
           if (cf.hp < cf.maxHp * 0.85 && inventory.repair > 0) {
@@ -1518,6 +1655,9 @@
       gateOpen: level ? level.gate.open : false,
       tutorialStep: level && level.tutorialMode ? tutorial.step : 0,
       doubleTroubleWave: level && level.doubleTroubleMode ? doubleWave.index + 1 : 0,
+      fogLevelWave: level && level.fogLevelMode ? tripleWave.index + 1 : 0,
+      thickFog: level ? Boolean(level.thickFog) : false,
+      emergencyLanternsLit: level && level.emergencyLanterns ? level.emergencyLanterns.filter((l) => l.lit).length : 0,
       movingHazards: level && level.movingHazards ? level.movingHazards.map((m) => ({ x: Math.round(m.x), y: Math.round(m.y) })) : [],
       survivalRemaining: level && level.survivalSeconds > 0 ? Math.max(0, Math.round(level.survivalSeconds - elapsedNight)) : null,
       inventory: { ...inventory },

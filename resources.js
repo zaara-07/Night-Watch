@@ -484,6 +484,51 @@
     }
   }
 
+  /**
+   * Draws Level 3 Emergency Lantern posts (ignite with [E] to cut wide golden light through thick fog!).
+   */
+  function drawEmergencyLanterns(ctx, lanterns, time, highlightId) {
+    if (!lanterns || lanterns.length === 0) return;
+    for (let i = 0; i < lanterns.length; i++) {
+      const l = lanterns[i];
+      const x = Math.floor(l.x * 0.5);
+      const y = Math.floor(l.y * 0.5);
+      const isHi = highlightId && l.id === highlightId;
+
+      // Shadow
+      px(ctx, x - 4, y + 3, 8, 3, 'rgba(5, 11, 22, 0.55)');
+      // Wooden post
+      px(ctx, x - 1, y - 8, 2, 12, '#5e3d28');
+      px(ctx, x - 2, y + 2, 4, 2, '#3d281c');
+      // Brass cross-arm & lantern housing
+      px(ctx, x - 3, y - 9, 6, 2, '#c9974c');
+      px(ctx, x - 2, y - 7, 5, 5, l.lit ? '#996424' : '#3a4254');
+
+      if (l.lit) {
+        const flick = Math.sin(time * 12 + l.seed) > 0;
+        px(ctx, x - 1, y - 6, 3, 3, flick ? '#fff5bd' : '#ffbf47');
+        // Countdown ring underneath lantern post
+        const ratio = C.clamp(l.timer / l.duration, 0, 1);
+        ctx.strokeStyle = ratio > 0.25 ? '#ffe294' : '#ff7b5c';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(x, y, 8, -Math.PI * 0.5, -Math.PI * 0.5 + ratio * Math.PI * 2);
+        ctx.stroke();
+      } else {
+        px(ctx, x - 1, y - 6, 3, 3, '#232b3a');
+        const pulse = Math.sin(time * 4 + l.seed) > 0;
+        if (pulse || isHi) {
+          px(ctx, x, y - 5, 1, 1, '#ffaa38');
+        }
+        ctx.strokeStyle = isHi ? '#fff2b0' : 'rgba(255, 186, 86, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(x, y, isHi ? 9 : 7, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+
   NW.Resources = {
     ITEM_COLORS,
     isInteractResource,
@@ -491,6 +536,7 @@
     drawGrassTufts,
     drawHazards,
     drawMovingHazards,
+    drawEmergencyLanterns,
     drawProps,
     drawCampfire,
     drawBraziers,

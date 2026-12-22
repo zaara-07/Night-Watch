@@ -161,10 +161,19 @@
           this.revealFlash = 0.55;
         }
 
-        // Check whether target is visible inside ANY light source (flashlight, campfire, or lit brazier)
+        // Check whether target is visible inside ANY light source (flashlight, campfire, lit brazier, or emergency lantern!)
         let litByEnvironment = false;
-        if (level.campfire && level.campfire.fuel > 2 && C.dist(this.x, this.y, level.campfire.x, level.campfire.y) < 175) {
+        if (level.campfire && level.campfire.fuel > 2 && C.dist(this.x, this.y, level.campfire.x, level.campfire.y) < 175 * (level.visibilityScale || 1)) {
           litByEnvironment = true;
+        }
+        if (!litByEnvironment && level.emergencyLanterns) {
+          for (let i = 0; i < level.emergencyLanterns.length; i++) {
+            const el = level.emergencyLanterns[i];
+            if (el.lit && C.dist(this.x, this.y, el.x, el.y) < 145) {
+              litByEnvironment = true;
+              break;
+            }
+          }
         }
         if (!litByEnvironment) {
           for (let i = 0; i < braziers.length; i++) {
@@ -184,7 +193,7 @@
           this.burnFlash = 0.14;
           if (this.hp <= 0) {
             this.banished = true;
-            this.respawnTimer = (level.tutorialMode || level.doubleTroubleMode) ? 999 : (this.type === 'warden' ? 16 : 11.5);
+            this.respawnTimer = (level.tutorialMode || level.doubleTroubleMode || level.fogLevelMode) ? 999 : (this.type === 'warden' ? 16 : 11.5);
             return {
               oilDrain: 0,
               hitPlayer: false,
@@ -213,6 +222,20 @@
             const push = (safeR - bd) / safeR;
             repelX += ((this.x - b.x) / bd) * push;
             repelY += ((this.y - b.y) / bd) * push;
+          }
+        }
+        if (level.emergencyLanterns) {
+          for (let i = 0; i < level.emergencyLanterns.length; i++) {
+            const el = level.emergencyLanterns[i];
+            if (!el.lit) continue;
+            const ed = C.dist(this.x, this.y, el.x, el.y);
+            const safeR = this.type === 'warden' ? 70 : 112;
+            if (ed < safeR && ed > 0.001) {
+              nearLitBrazier = true;
+              const push = (safeR - ed) / safeR;
+              repelX += ((this.x - el.x) / ed) * push * 1.3;
+              repelY += ((this.y - el.y) / ed) * push * 1.3;
+            }
           }
         }
 
