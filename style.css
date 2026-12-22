@@ -209,6 +209,23 @@ html, body {
   animation: pulseLow 0.7s ease-in-out infinite alternate;
 }
 
+.oil-fill.regen {
+  background: linear-gradient(90deg, #3a8aa8 0%, #6ce0d8 70%, #d8fff9 100%);
+  box-shadow: 0 0 8px rgba(108, 224, 216, 0.45);
+}
+
+.hud-pct {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--amber-hot);
+  font-variant-numeric: tabular-nums;
+  min-width: 28px;
+}
+
+.hud-pct.regen {
+  color: #96f0e8;
+}
+
 @keyframes pulseLow {
   from { opacity: 0.65; }
   to { opacity: 1; }
@@ -643,6 +660,7 @@ html, body {
   .meter-track { width: 42px; height: 8px; }
   .camp-track { width: 38px; }
   .hud-label { display: none; }
+  .hud-pct { display: none; }
   .score-stat { display: none; }
   .clock-value { min-width: 52px; font-size: 0.74rem; }
   .stage { padding: 6px; }

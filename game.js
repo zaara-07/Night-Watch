@@ -293,6 +293,8 @@
         maxHp: player.maxHp,
         oil: player.oil,
         maxOil: player.maxOil,
+        flashlightOn: player.flashlightOn,
+        flashlightRecharging: player.flashlightRechargeLock,
         campHp: level.campfire ? level.campfire.hp : 100,
         campMaxHp: level.campfire ? level.campfire.maxHp : 100,
         campFuel: level.campfire ? level.campfire.fuel : 100,
@@ -632,10 +634,21 @@
         if (f.age >= f.duration) flares.splice(i, 1);
       }
 
-      // Target update: flashlight burn, camp raids, player hits & banishment
+      // Target update: flashlight burn, reveal feedback, camp raids, player hits & banishment
+      let anyTargetInBeam = false;
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
         const result = e.update(dt, player, level, level.braziers, totalTime, false);
+
+        if (e.inBeam && !e.banished) {
+          anyTargetInBeam = true;
+        }
+
+        if (result.justRevealed) {
+          addParticles(e.x, e.y, 10, '#fff2b0', 30, 105, 0.2, 0.48);
+          addFloatingText(e.x, e.y - 20, 'SPOTTED!', '#fff2b0');
+          ui.sound.play('spot');
+        }
 
         if (result.banishedNow) {
           score += e.spec.scoreValue;
@@ -741,6 +754,8 @@
         }
       }
 
+      player.targetLocked = anyTargetInBeam;
+
       // Pairwise solid target-vs-target separation so raiders don't stack together
       for (let i = 0; i < enemies.length; i++) {
         const a = enemies[i];
@@ -767,8 +782,8 @@
         }
       }
 
-      if (player.oil <= 0.01 && Math.floor(totalTime * 1.5) !== Math.floor((totalTime - dt) * 1.5)) {
-        addFloatingText(player.x, player.y - 20, 'RETURN TO CAMPFIRE!', '#ff9b54');
+      if (player.flashlightRechargeLock && Math.floor(totalTime * 1.4) !== Math.floor((totalTime - dt) * 1.4)) {
+        addFloatingText(player.x, player.y - 20, 'RECHARGING...', '#96f0e8');
       }
 
       if (shakeTime > 0) {
@@ -971,6 +986,15 @@
           togglePause();
         } else if (code === 'KeyF' && mode === 'playing') {
           stokeCampfire();
+        } else if (code === 'KeyQ' && mode === 'playing') {
+          if (player.flashlightRechargeLock) {
+            addFloatingText(player.x, player.y - 18, 'RECHARGING...', '#96f0e8');
+          } else {
+            const on = player.toggleFlashlight();
+            ui.sound.play('click');
+            addFloatingText(player.x, player.y - 18, on ? 'LIGHT ON' : 'LIGHT OFF — REGEN', on ? '#ffe294' : '#96f0e8');
+            syncHUD();
+          }
         } else if (code === 'KeyM') {
           ui.setMuteIcon(ui.sound.toggleMute());
         } else if (code === 'Enter' && mode === 'title') {
@@ -1034,7 +1058,10 @@
         animState: player.animState,
         animFrame: player.animFrame,
         facing: player.facing,
-        defending: player.defending
+        defending: player.defending,
+        flashlightOn: player.flashlightOn,
+        flashlightRecharging: player.flashlightRechargeLock,
+        targetLocked: player.targetLocked
       } : null,
       gateOpen: level ? level.gate.open : false,
       campfire: level && level.campfire ? {

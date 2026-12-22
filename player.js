@@ -34,7 +34,10 @@
       hp: 3,
       maxOil: 100,
       oil: 100,
-      oilDrainRate: 2.0,
+      oilDrainRate: 2.2,
+      flashlightOn: true,
+      flashlightRechargeLock: false,
+      targetLocked: false,
       maxFlares: 3,
       flares: 2,
       flareCooldown: 0,
@@ -52,6 +55,16 @@
       maxLanternRange: 255,
       minLanternRange: 64,
 
+      isBeamActive() {
+        return this.flashlightOn && !this.flashlightRechargeLock && this.oil > 0.5;
+      },
+      toggleFlashlight() {
+        if (this.flashlightRechargeLock) {
+          return false;
+        }
+        this.flashlightOn = !this.flashlightOn;
+        return this.flashlightOn;
+      },
       getLanternX() {
         const reach = this.defending ? 17 : 14;
         return this.x + Math.cos(this.aimAngle) * reach;
@@ -61,8 +74,9 @@
         return this.y + Math.sin(this.aimAngle) * reach;
       },
       getLanternRange() {
+        if (!this.isBeamActive()) return 0;
         const ratio = C.clamp(this.oil / this.maxOil, 0, 1);
-        const base = C.lerp(this.minLanternRange, this.maxLanternRange, Math.pow(ratio, 0.72));
+        const base = C.lerp(110, this.maxLanternRange, Math.pow(ratio, 0.55));
         return this.defending ? base * 0.92 : base;
       },
 
@@ -128,14 +142,14 @@
         this.x = C.clamp(this.x, this.radius + 2, C.WORLD_W - this.radius - 2);
         this.y = C.clamp(this.y, this.radius + 2, C.WORLD_H - this.radius - 2);
 
-        // Smooth lantern aim: follows mouse when active, otherwise tracks WASD movement
+        // Flashlight always follows the mouse direction when pointer is active (even while sprinting/defending!).
         let targetAngle = this.aimAngle;
-        if (input.pointerActive && (!this.moving || !this.sprinting)) {
+        if (input.pointerActive) {
           targetAngle = Math.atan2(input.pointerY - this.y, input.pointerX - this.x);
         } else if (this.moving) {
           targetAngle = Math.atan2(iy, ix);
         }
-        this.aimAngle = C.lerpAngle(this.aimAngle, targetAngle, C.clamp(dt * 18, 0, 1));
+        this.aimAngle = C.lerpAngle(this.aimAngle, targetAngle, C.clamp(dt * 24, 0, 1));
         this.facing = facingFromAngle(this.aimAngle);
 
         // Resolve animation state & frame index
@@ -150,14 +164,37 @@
           this.animFrame = Math.floor(this.animTime * 2.1) % 2;
         }
 
-        // Lantern oil management (central campfire & lit braziers gently recharge up to 42%)
-        if (inWarmSanctuary) {
-          if (this.oil < 42) {
-            this.oil = Math.min(42, this.oil + dt * 7.0);
+        // Limited flashlight energy + slow automatic regeneration!
+        if (this.flashlightRechargeLock) {
+          // Automatic recovery after hitting 0%: re-engages smoothly at 22% energy.
+          const regen = inWarmSanctuary ? 18.0 : 8.0;
+          this.oil = Math.min(this.maxOil, this.oil + regen * dt);
+          if (this.oil >= 22) {
+            this.flashlightRechargeLock = false;
+            this.flashlightOn = true;
           }
-        } else {
-          const drain = this.oilDrainRate * (this.sprinting ? 1.5 : (this.defending ? 1.2 : 1.0));
+        } else if (!this.flashlightOn) {
+          // Conserve/recharge faster while flashlight is switched off (Q)
+          const regen = inWarmSanctuary ? 16.0 : 10.0;
+          this.oil = Math.min(this.maxOil, this.oil + regen * dt);
+        } else if (inWarmSanctuary && !this.targetLocked) {
+          // Campfire & lit braziers gently recharge your flashlight energy!
+          this.oil = Math.min(this.maxOil, this.oil + 7.5 * dt);
+        } else if (this.targetLocked) {
+          // Focusing the beam on a target drains slightly more energy.
+          this.oil = Math.max(0, this.oil - 5.2 * dt);
+        } else if (this.moving || this.sprinting || this.defending) {
+          const drain = this.oilDrainRate * (this.sprinting ? 1.45 : (this.defending ? 1.15 : 1.0));
           this.oil = Math.max(0, this.oil - drain * dt);
+        } else {
+          // Calm standing pause: slow passive trickle regeneration!
+          this.oil = Math.min(this.maxOil, this.oil + 2.4 * dt);
+        }
+
+        if (this.oil <= 0.05 && !this.flashlightRechargeLock) {
+          this.oil = 0;
+          this.flashlightRechargeLock = true;
+          this.flashlightOn = false;
         }
 
         if (this.flareCooldown > 0) this.flareCooldown = Math.max(0, this.flareCooldown - dt);
@@ -287,11 +324,12 @@
         const lx = Math.round(x + Math.cos(lanAngle) * (isDefending ? 6 : 7));
         const ly = Math.round(by - 2 + Math.sin(lanAngle) * 5 + (isDefending ? -1 : swing * 0.6));
 
+        const beamActive = this.isBeamActive();
         px(ctx, lx - 1, ly - 3, 3, 1, '#c99543');
         px(ctx, lx - 2, ly - 2, 5, 5, '#8f6127');
-        px(ctx, lx - 1, ly - 1, 3, 3, oilRatio > 0.05 ? '#ffaa38' : '#4a3d33');
-        if (oilRatio > 0.05) {
-          px(ctx, lx, ly - 1, 1, 2, '#fff5bd');
+        px(ctx, lx - 1, ly - 1, 3, 3, beamActive ? (this.targetLocked ? '#fff5bd' : '#ffaa38') : '#383d4a');
+        if (beamActive) {
+          px(ctx, lx, ly - 1, 1, 2, this.targetLocked ? '#ffffff' : '#fff5bd');
         }
 
         // ---- Raised Oak-and-Brass Ward Shield (Defending animation!) ----

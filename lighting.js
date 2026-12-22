@@ -219,42 +219,55 @@
       if (player) {
         const lx = player.getLanternX();
         const ly = player.getLanternY();
+        const beamOn = player.isBeamActive ? player.isBeamActive() : oilRatio > 0.01;
 
-        const auraRad = C.lerp(48, 108, oilRatio) * (0.86 + 0.14 * flicker);
+        const auraRad = (beamOn ? C.lerp(56, 108, oilRatio) : 44) * (0.86 + 0.14 * flicker);
         const auraFan = traceFan(player.x, player.y, 0, Math.PI * 2, auraRad, 32, occluders);
         lctx.save();
         tracePolygonPath(lctx, player.x, player.y, auraFan, false);
         lctx.clip();
         drawSteppedGlow(lctx, player.x, player.y, auraRad, [
           { r: 0.45, color: 'rgba(255,255,255,0.96)' },
-          { r: 0.78, color: oilRatio > 0.01 ? 'rgba(255,255,255,0.58)' : 'rgba(255,255,255,0.28)' },
+          { r: 0.78, color: beamOn ? 'rgba(255,255,255,0.58)' : 'rgba(255,255,255,0.3)' },
           { r: 1.0, color: 'rgba(255,255,255,0.14)' }
         ]);
         lctx.restore();
 
-        if (oilRatio > 0.01) {
+        if (beamOn) {
           const coneRange = player.getLanternRange() * flicker;
           const halfCone = player.lanternHalfCone;
           const coneFan = traceFan(lx, ly, player.aimAngle - halfCone, player.aimAngle + halfCone, coneRange, 36, occluders);
 
+          // Punch bright crisp raycast cone out of darkness!
           lctx.save();
           tracePolygonPath(lctx, lx, ly, coneFan, true);
           lctx.clip();
           drawSteppedGlow(lctx, lx, ly, coneRange, [
-            { r: 0.38, color: 'rgba(255,255,255,1)' },
-            { r: 0.7, color: 'rgba(255,255,255,0.78)' },
-            { r: 1.0, color: 'rgba(255,255,255,0.24)' }
+            { r: 0.42, color: 'rgba(255,255,255,1)' },
+            { r: 0.74, color: 'rgba(255,255,255,0.88)' },
+            { r: 1.0, color: 'rgba(255,255,255,0.38)' }
           ]);
           lctx.restore();
 
+          // Warm golden volumetric beam fill (brightens pale-gold when locked onto a target!)
+          const locked = Boolean(player.targetLocked);
           tctx.save();
           tracePolygonPath(tctx, lx, ly, coneFan, true);
           tctx.clip();
-          drawSteppedGlow(tctx, lx, ly, coneRange, [
-            { r: 0.35, color: 'rgba(255, 224, 134, 0.24)' },
-            { r: 0.72, color: 'rgba(255, 154, 52, 0.14)' },
-            { r: 1.0, color: 'rgba(220, 102, 26, 0.06)' }
+          drawSteppedGlow(tctx, lx, ly, coneRange, locked ? [
+            { r: 0.38, color: 'rgba(255, 245, 185, 0.34)' },
+            { r: 0.72, color: 'rgba(255, 206, 92, 0.24)' },
+            { r: 1.0, color: 'rgba(255, 152, 48, 0.12)' }
+          ] : [
+            { r: 0.38, color: 'rgba(255, 238, 168, 0.26)' },
+            { r: 0.72, color: 'rgba(255, 178, 72, 0.16)' },
+            { r: 1.0, color: 'rgba(225, 118, 32, 0.08)' }
           ]);
+          // Crisp visible cone boundary rays so the flashlight shape reads unmistakably even over campfire light
+          tctx.strokeStyle = locked ? 'rgba(255, 246, 175, 0.52)' : 'rgba(255, 224, 140, 0.28)';
+          tctx.lineWidth = 2;
+          tracePolygonPath(tctx, lx, ly, coneFan, true);
+          tctx.stroke();
           tctx.restore();
         }
       }

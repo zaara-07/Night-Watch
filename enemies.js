@@ -72,7 +72,10 @@
       raidTimer: 4.5 + (def.seed || 0) * 1.8, // brief patrol before raiding central camp
       campAttackCooldown: 0,
       burnFlash: 0,
+      revealFlash: 0,
       inBeam: false,
+      wasInBeam: false,
+      revealed: false,
       stunTimer: 0,
       respawnTimer: 0,
       banished: false,
@@ -91,7 +94,10 @@
         this.stunTimer = 0;
         this.campAttackCooldown = 0.8;
         this.burnFlash = 0;
+        this.revealFlash = 0;
         this.inBeam = false;
+        this.wasInBeam = false;
+        this.revealed = false;
         this.banished = false;
         this.respawnTimer = 0;
       },
@@ -111,6 +117,7 @@
 
         if (this.campAttackCooldown > 0) this.campAttackCooldown = Math.max(0, this.campAttackCooldown - dt);
         if (this.burnFlash > 0) this.burnFlash = Math.max(0, this.burnFlash - dt);
+        if (this.revealFlash > 0) this.revealFlash = Math.max(0, this.revealFlash - dt);
 
         if (this.stunTimer > 0) {
           this.stunTimer = Math.max(0, this.stunTimer - dt);
@@ -131,9 +138,10 @@
         const hasLOS = C.hasLineOfSight(this.x, this.y, player.x, player.y, occluders);
 
         // Check if player's flashlight beam is directly hitting this target!
+        const beamOn = player.isBeamActive ? player.isBeamActive() : oilRatio > 0.02;
         const inFlashlightBeam =
           !isTitleMode &&
-          oilRatio > 0.02 &&
+          beamOn &&
           C.isPointInCone(
             this.x,
             this.y,
@@ -144,7 +152,28 @@
             player.getLanternRange() * 1.0,
             occluders
           );
+        const justRevealed = inFlashlightBeam && !this.wasInBeam;
+        this.wasInBeam = inFlashlightBeam;
         this.inBeam = inFlashlightBeam;
+        if (justRevealed) {
+          this.revealFlash = 0.55;
+        }
+
+        // Check whether target is visible inside ANY light source (flashlight, campfire, or lit brazier)
+        let litByEnvironment = false;
+        if (level.campfire && level.campfire.fuel > 2 && C.dist(this.x, this.y, level.campfire.x, level.campfire.y) < 175) {
+          litByEnvironment = true;
+        }
+        if (!litByEnvironment) {
+          for (let i = 0; i < braziers.length; i++) {
+            const b = braziers[i];
+            if (b.lit && C.dist(this.x, this.y, b.x, b.y) < 130) {
+              litByEnvironment = true;
+              break;
+            }
+          }
+        }
+        this.revealed = isTitleMode || inFlashlightBeam || litByEnvironment || this.stunTimer > 0;
 
         // Flashlight damages & repels targets to defend the camp!
         if (inFlashlightBeam) {
@@ -159,6 +188,7 @@
               hitPlayer: false,
               hitCamp: null,
               banishedNow: true,
+              justRevealed: false,
               respawned: false
             };
           }
@@ -301,7 +331,7 @@
           }
         }
 
-        return { oilDrain, hitPlayer, hitCamp, banishedNow: false, respawned: false };
+        return { oilDrain, hitPlayer, hitCamp, banishedNow: false, justRevealed, respawned: false };
       },
 
       drawBody(ctx, time) {
@@ -311,8 +341,11 @@
         const f = Math.floor(time * 7 + this.seed) % 2;
         const burning = this.burnFlash > 0;
 
+        // Targets hidden deep in darkness show faint eerie shadow; flashlight reveals full body!
         ctx.save();
-        if (this.stunTimer > 0) {
+        if (!this.revealed) {
+          ctx.globalAlpha = 0.22;
+        } else if (this.stunTimer > 0) {
           ctx.globalAlpha = Math.floor(time * 16) % 2 === 0 ? 0.45 : 0.9;
         }
 
@@ -366,6 +399,28 @@
             px(ctx, x - 2 + lookX, y - 3, 1, 2, eyeCol);
             px(ctx, x + 1 + lookX, y - 3, 1, 2, eyeCol);
           }
+        }
+
+        // Clear visual feedback when a target enters the flashlight beam!
+        if (this.inBeam) {
+          const rad = this.type === 'warden' ? 9 : 7;
+          const col = this.revealFlash > 0.2 ? '#ffffff' : '#ffe58f';
+          // Pixel-art corner lock-on brackets [  ]
+          px(ctx, x - rad, y - rad, 3, 1, col);
+          px(ctx, x - rad, y - rad, 1, 3, col);
+          px(ctx, x + rad - 2, y - rad, 3, 1, col);
+          px(ctx, x + rad, y - rad, 1, 3, col);
+          px(ctx, x - rad, y + rad, 3, 1, col);
+          px(ctx, x - rad, y + rad - 2, 1, 3, col);
+          px(ctx, x + rad - 2, y + rad, 3, 1, col);
+          px(ctx, x + rad, y + rad - 2, 1, 3, col);
+        }
+
+        // Brief "!" alert pixel marker on initial reveal!
+        if (this.revealFlash > 0) {
+          const my = y - (this.type === 'warden' ? 19 : 16);
+          px(ctx, x, my, 1, 3, '#fff6c4');
+          px(ctx, x, my + 4, 1, 1, '#ff9c38');
         }
 
         // Tiny flashlight-burn HP bar above target while weakened!

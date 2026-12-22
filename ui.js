@@ -124,6 +124,13 @@
             playTone(440, 880, 0.2, 'triangle', 0.11);
             playTone(660, 1046, 0.25, 'sine', 0.08, 0.06);
             break;
+          case 'spot':
+            playTone(720, 980, 0.09, 'triangle', 0.08);
+            playTone(1080, 1280, 0.11, 'sine', 0.06, 0.04);
+            break;
+          case 'click':
+            playTone(320, 220, 0.05, 'square', 0.05);
+            break;
           case 'stoke':
             playNoise(0.26, 780, 0.15);
             playTone(260, 480, 0.22, 'triangle', 0.1);
@@ -154,6 +161,7 @@
       nightDisplay: document.getElementById('nightDisplay'),
       healthPips: document.getElementById('healthPips'),
       oilBar: document.getElementById('oilBar'),
+      oilPct: document.getElementById('oilPct'),
       campHpBar: document.getElementById('campHpBar'),
       campFuelBar: document.getElementById('campFuelBar'),
       brazierCount: document.getElementById('brazierCount'),
@@ -307,8 +315,14 @@
       renderPips(els.flarePips, snapshot.flares, snapshot.maxFlares, 'flare-pip');
 
       const oilPct = Math.max(0, Math.min(100, Math.round((snapshot.oil / snapshot.maxOil) * 100)));
+      const isRegen = Boolean(snapshot.flashlightRecharging || !snapshot.flashlightOn);
       els.oilBar.style.width = `${oilPct}%`;
-      els.oilBar.classList.toggle('low', oilPct <= 25);
+      els.oilBar.classList.toggle('low', !isRegen && oilPct <= 25);
+      els.oilBar.classList.toggle('regen', isRegen);
+      if (els.oilPct) {
+        els.oilPct.textContent = `${oilPct}%`;
+        els.oilPct.classList.toggle('regen', isRegen);
+      }
 
       if (els.campHpBar && snapshot.campMaxHp > 0) {
         const chpPct = Math.max(0, Math.min(100, Math.round((snapshot.campHp / snapshot.campMaxHp) * 100)));
