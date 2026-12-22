@@ -4,6 +4,29 @@
   const C = NW.Collision;
   const BEST_SCORE_KEY = 'nightwatch_best_score_v1';
   const PROGRESS_KEY = 'nightwatch_progress_v1';
+  const SETTINGS_KEY = 'nightwatch_settings_v1';
+
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return { screenShake: true, showHints: true };
+      const parsed = JSON.parse(raw);
+      return {
+        screenShake: parsed.screenShake !== false,
+        showHints: parsed.showHints !== false
+      };
+    } catch (_e) {
+      return { screenShake: true, showHints: true };
+    }
+  }
+
+  function saveSettings(s) {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+    } catch (_e) {
+      // Ignore storage errors.
+    }
+  }
 
   function loadProgress() {
     try {
@@ -93,6 +116,7 @@
     let nightStartScore = 0;
     let bestScore = loadBestScore();
     let progress = loadProgress();
+    let settings = loadSettings();
     let prevModeBeforeSelect = 'title';
     let elapsedNight = 0;
     let totalTime = 0;
@@ -117,6 +141,27 @@
       onStart: startNewGame,
       onOpenLevelSelect: openLevelSelect,
       onCloseLevelSelect: closeLevelSelect,
+      onOpenInstructions: () => {
+        prevModeBeforeSelect = mode === 'paused' ? 'paused' : 'title';
+        mode = 'instructions';
+        ui.setMode('instructions');
+      },
+      onOpenSettings: () => {
+        prevModeBeforeSelect = mode === 'paused' ? 'paused' : 'title';
+        ui.syncSettings(settings);
+        mode = 'settings';
+        ui.setMode('settings');
+      },
+      onCloseSubMenu: closeLevelSelect,
+      onToggleSetting: (key) => {
+        if (key in settings) {
+          settings[key] = !settings[key];
+          saveSettings(settings);
+          ui.syncSettings(settings);
+          if (!settings.showHints) ui.updateTutorial(null);
+          else syncHUD();
+        }
+      },
       onSelectLevel: (nightNum) => {
         if (nightNum <= progress.unlockedUpTo) {
           score = 0;
@@ -212,6 +257,7 @@
     }
 
     function shake(intensity, duration) {
+      if (!settings.screenShake) return;
       shakeIntensity = Math.max(shakeIntensity, intensity);
       shakeTime = Math.max(shakeTime, duration);
     }
@@ -401,6 +447,8 @@
       const survivalRemaining = level.survivalSeconds > 0 ? Math.max(0, level.survivalSeconds - elapsedNight) : null;
       ui.updateHUD({
         roman: level.roman,
+        levelName: level.name,
+        clearedCount: progress.completed.length,
         hp: player.hp,
         maxHp: player.maxHp,
         oil: player.oil,
@@ -426,7 +474,9 @@
         bestScore
       });
 
-      if (mode === 'playing' && level.tutorialMode) {
+      if (!settings.showHints) {
+        ui.updateTutorial(null);
+      } else if (mode === 'playing' && level.tutorialMode) {
         const secsLeft = Math.max(0, Math.ceil(level.survivalSeconds - elapsedNight));
         const mm = Math.floor(secsLeft / 60);
         const ss = String(secsLeft % 60).padStart(2, '0');
@@ -1961,7 +2011,7 @@
       }
 
       // Crisp readable interaction prompt ([E] WOOD / FUEL / REPAIR or campfire use!)
-      if (mode === 'playing') {
+      if (mode === 'playing' && settings.showHints) {
         ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         const drawPrompt = (px, py, label, accent) => {
@@ -2071,7 +2121,7 @@
           else if (mode === 'levelComplete' || mode === 'victory') startNight(currentNight + 1, false);
           else if (mode === 'gameOver') startNight(currentNight, true);
         } else if (code === 'KeyP' || code === 'Escape') {
-          if (mode === 'levelSelect') closeLevelSelect();
+          if (mode === 'levelSelect' || mode === 'instructions' || mode === 'settings') closeLevelSelect();
           else togglePause();
         } else if (code === 'KeyF' && mode === 'playing') {
           stokeCampfire();

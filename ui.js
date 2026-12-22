@@ -360,11 +360,19 @@
       pauseBtn: document.getElementById('pauseBtn'),
       toastBanner: document.getElementById('toastBanner'),
       bestScoreLine: document.getElementById('bestScoreLine'),
+      menuMetaSep: document.getElementById('menuMetaSep'),
+      progressSummaryLine: document.getElementById('progressSummaryLine'),
+      pauseNightKicker: document.getElementById('pauseNightKicker'),
 
       titleOverlay: document.getElementById('titleOverlay'),
+      instructionsOverlay: document.getElementById('instructionsOverlay'),
+      settingsOverlay: document.getElementById('settingsOverlay'),
       levelSelectOverlay: document.getElementById('levelSelectOverlay'),
       levelGrid: document.getElementById('levelGrid'),
       pauseOverlay: document.getElementById('pauseOverlay'),
+      settingSoundBtn: document.getElementById('settingSoundBtn'),
+      settingShakeBtn: document.getElementById('settingShakeBtn'),
+      settingHintsBtn: document.getElementById('settingHintsBtn'),
       levelCompleteOverlay: document.getElementById('levelCompleteOverlay'),
       victoryOverlay: document.getElementById('victoryOverlay'),
       gameOverOverlay: document.getElementById('gameOverOverlay'),
@@ -395,6 +403,19 @@
       sound.unlock();
       callbacks.onOpenLevelSelect();
     });
+    document.getElementById('openInstructionsBtn').addEventListener('click', () => {
+      sound.unlock();
+      callbacks.onOpenInstructions();
+    });
+    document.getElementById('openSettingsBtn').addEventListener('click', () => {
+      sound.unlock();
+      callbacks.onOpenSettings();
+    });
+    document.getElementById('pauseInstructionsBtn').addEventListener('click', callbacks.onOpenInstructions);
+    document.getElementById('pauseSettingsBtn').addEventListener('click', callbacks.onOpenSettings);
+    document.getElementById('instructionsBackBtn').addEventListener('click', callbacks.onCloseSubMenu);
+    document.getElementById('settingsBackBtn').addEventListener('click', callbacks.onCloseSubMenu);
+    document.getElementById('settingsResetBtn').addEventListener('click', callbacks.onResetProgress);
     document.getElementById('levelSelectBackBtn').addEventListener('click', callbacks.onCloseLevelSelect);
     document.getElementById('resetProgressBtn').addEventListener('click', callbacks.onResetProgress);
     document.getElementById('pauseSelectLevelBtn').addEventListener('click', callbacks.onOpenLevelSelect);
@@ -414,33 +435,47 @@
     if (els.slotFuel) els.slotFuel.addEventListener('click', () => callbacks.onUseResource('fuel'));
     if (els.slotRepair) els.slotRepair.addEventListener('click', () => callbacks.onUseResource('repair'));
 
+    function syncSettingPill(btn, enabled) {
+      if (!btn) return;
+      btn.textContent = enabled ? 'ON' : 'OFF';
+      btn.classList.toggle('off', !enabled);
+      btn.setAttribute('aria-pressed', String(enabled));
+    }
+
     function syncMuteButtons() {
       const m = sound.isMuted();
       els.muteIcon.textContent = m ? 'OFF' : 'ON';
       els.muteBtn.classList.toggle('muted', m);
       els.muteBtn.setAttribute('aria-pressed', String(!m));
-      const pauseSoundBtn = document.getElementById('pauseMuteBtn');
-      if (pauseSoundBtn) pauseSoundBtn.textContent = m ? 'Sound: OFF' : 'Sound: ON';
-      const titleSoundBtn = document.getElementById('titleMuteBtn');
-      if (titleSoundBtn) titleSoundBtn.textContent = m ? 'Sound: OFF' : 'Sound: ON';
+      syncSettingPill(els.settingSoundBtn, !m);
+    }
+
+    function syncSettings(settings) {
+      syncMuteButtons();
+      syncSettingPill(els.settingShakeBtn, settings.screenShake);
+      syncSettingPill(els.settingHintsBtn, settings.showHints);
     }
 
     els.muteBtn.addEventListener('click', () => {
       sound.toggleMute();
       syncMuteButtons();
     });
-    const pauseMuteBtn = document.getElementById('pauseMuteBtn');
-    if (pauseMuteBtn) {
-      pauseMuteBtn.addEventListener('click', () => {
+    if (els.settingSoundBtn) {
+      els.settingSoundBtn.addEventListener('click', () => {
         sound.toggleMute();
         syncMuteButtons();
       });
     }
-    const titleMuteBtn = document.getElementById('titleMuteBtn');
-    if (titleMuteBtn) {
-      titleMuteBtn.addEventListener('click', () => {
-        sound.toggleMute();
-        syncMuteButtons();
+    if (els.settingShakeBtn) {
+      els.settingShakeBtn.addEventListener('click', () => {
+        sound.play('click');
+        callbacks.onToggleSetting('screenShake');
+      });
+    }
+    if (els.settingHintsBtn) {
+      els.settingHintsBtn.addEventListener('click', () => {
+        sound.play('click');
+        callbacks.onToggleSetting('showHints');
       });
     }
     syncMuteButtons();
@@ -511,6 +546,8 @@
     function setMode(mode) {
       const map = {
         title: els.titleOverlay,
+        instructions: els.instructionsOverlay,
+        settings: els.settingsOverlay,
         levelSelect: els.levelSelectOverlay,
         paused: els.pauseOverlay,
         levelComplete: els.levelCompleteOverlay,
@@ -605,6 +642,9 @@
 
     function updateHUD(snapshot) {
       els.nightDisplay.textContent = `NIGHT ${snapshot.roman}`;
+      if (els.pauseNightKicker && snapshot.levelName) {
+        els.pauseNightKicker.textContent = `NIGHT ${snapshot.roman} · ${snapshot.levelName.toUpperCase()}`;
+      }
       renderPips(els.healthPips, snapshot.hp, snapshot.maxHp, 'health-pip');
       renderPips(els.flarePips, snapshot.flares, snapshot.maxFlares, 'flare-pip');
 
@@ -685,6 +725,10 @@
       } else {
         els.bestScoreLine.textContent = '';
       }
+      if (els.progressSummaryLine && snapshot.clearedCount !== undefined) {
+        els.progressSummaryLine.textContent = `NIGHTS CLEARED: ${snapshot.clearedCount} / 5`;
+        if (els.menuMetaSep) els.menuMetaSep.hidden = !(snapshot.bestScore > 0);
+      }
     }
 
     function buildRatingBreakdownHTML(stats) {
@@ -746,6 +790,7 @@
       sound,
       setMode,
       renderLevelSelect,
+      syncSettings,
       showToast,
       updateHUD,
       updateTutorial,

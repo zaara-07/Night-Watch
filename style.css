@@ -705,12 +705,215 @@ html, body {
   width: min(520px, 100%);
   padding: 28px 30px;
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(21, 27, 40, 0.96) 0%, rgba(12, 16, 25, 0.97) 100%);
+  background: linear-gradient(180deg, rgba(16, 26, 46, 0.96) 0%, rgba(9, 15, 29, 0.97) 100%);
   border: 1px solid var(--border-brass);
   box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 230, 161, 0.16);
+    0 24px 60px rgba(0, 0, 0, 0.78),
+    0 0 42px rgba(255, 134, 42, 0.1),
+    inset 0 1px 0 rgba(255, 228, 156, 0.22);
   text-align: center;
+}
+
+.menu-forest-card {
+  position: relative;
+  border-color: rgba(240, 162, 72, 0.52);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 154, 52, 0.14) 0%, rgba(16, 26, 46, 0) 56%),
+    linear-gradient(180deg, rgba(15, 26, 48, 0.95) 0%, rgba(8, 14, 28, 0.97) 100%);
+}
+
+.menu-eyebrow {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: #88a7cc;
+  margin-bottom: 8px;
+}
+
+.emblem-glow {
+  image-rendering: pixelated;
+  animation: emblemPulse 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes emblemPulse {
+  from { filter: drop-shadow(0 0 12px rgba(255, 146, 42, 0.42)); transform: translateY(0); }
+  to   { filter: drop-shadow(0 0 22px rgba(255, 198, 86, 0.68)); transform: translateY(-2px); }
+}
+
+.menu-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: rgba(240, 176, 86, 0.65);
+  font-size: 0.7rem;
+  margin: 0 auto 16px;
+  width: 72%;
+}
+
+.menu-divider::before,
+.menu-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(240, 168, 76, 0.45) 50%, transparent 100%);
+}
+
+.main-menu-primary {
+  margin-bottom: 12px;
+}
+
+.btn-hero {
+  min-width: 196px;
+  padding: 12px 32px;
+  font-size: 1rem;
+  letter-spacing: 0.14em;
+}
+
+.menu-btn-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.menu-btn-row .btn {
+  padding: 9px 10px;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+
+.menu-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.menu-meta-bar .best-score-line {
+  margin-top: 0;
+}
+
+.menu-meta-sep {
+  color: rgba(240, 176, 86, 0.45);
+}
+
+.pause-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.pause-grid .btn {
+  padding: 9px 12px;
+  font-size: 0.8rem;
+}
+
+.pause-footer {
+  margin-top: 2px;
+}
+
+.info-card {
+  width: min(560px, 100%);
+  max-height: 92%;
+  overflow-y: auto;
+}
+
+.info-controls-grid {
+  margin-bottom: 14px;
+}
+
+.supply-legend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.legend-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.legend-item strong {
+  font-size: 0.76rem;
+  letter-spacing: 0.05em;
+}
+
+.lg-wood { color: #e8b584; }
+.lg-fuel { color: #ffba52; }
+.lg-repair { color: #8cf0b8; }
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 20px;
+  text-align: left;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+}
+
+.setting-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setting-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.setting-desc {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.toggle-pill {
+  appearance: none;
+  min-width: 56px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  border: 1px solid rgba(114, 224, 162, 0.5);
+  background: rgba(78, 184, 125, 0.22);
+  color: #a6f7c8;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.toggle-pill.off {
+  border-color: rgba(240, 118, 126, 0.45);
+  background: rgba(224, 82, 92, 0.15);
+  color: #f59aa1;
+}
+
+@media (max-width: 560px) {
+  .menu-btn-row,
+  .supply-legend {
+    grid-template-columns: 1fr;
+  }
 }
 
 .compact-card {

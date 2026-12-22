@@ -185,24 +185,89 @@
         </div>
       </div>
 
-      <!-- Title Overlay -->
-      <section class="overlay-screen visible" id="titleOverlay" aria-label="Title screen">
-        <div class="overlay-card title-card">
-          <img class="title-emblem" src="assets/emblem.svg" alt="" width="76" height="76">
+      <!-- Title / Main Menu Overlay -->
+      <section class="overlay-screen visible" id="titleOverlay" aria-label="Main menu">
+        <div class="overlay-card title-card menu-forest-card">
+          <div class="menu-eyebrow">A NIGHT FOREST SURVIVAL GAME</div>
+          <img class="title-emblem emblem-glow" src="assets/emblem.svg" alt="" width="84" height="84">
           <h1 class="game-title">NIGHT WATCH</h1>
-          <p class="game-tagline">Keep the lantern lit. Awaken the braziers. Reach the Dawn Gate.</p>
-          <div class="controls-grid">
+          <p class="game-tagline">Tend the campfire. Sweep the dark. Survive until sunrise.</p>
+          <div class="menu-divider" aria-hidden="true"><span>✦</span></div>
+          <div class="overlay-actions main-menu-primary">
+            <button class="btn btn-primary btn-hero" id="startBtn" type="button">Start</button>
+          </div>
+          <div class="menu-btn-row">
+            <button class="btn btn-secondary" id="openLevelSelectBtn" type="button">Select Night</button>
+            <button class="btn btn-secondary" id="openInstructionsBtn" type="button">Instructions</button>
+            <button class="btn btn-secondary" id="openSettingsBtn" type="button">Settings</button>
+          </div>
+          <div class="menu-meta-bar">
+            <span class="best-score-line" id="bestScoreLine"></span>
+            <span class="menu-meta-sep" id="menuMetaSep" hidden>·</span>
+            <span class="best-score-line" id="progressSummaryLine"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instructions Overlay -->
+      <section class="overlay-screen" id="instructionsOverlay" aria-label="Instructions">
+        <div class="overlay-card menu-forest-card info-card">
+          <div class="overlay-kicker">FIELD MANUAL</div>
+          <h2 class="overlay-heading">INSTRUCTIONS</h2>
+          <p class="overlay-sub">Keep the central campfire alive and defend against nocturnal forest shadows until the timer ends.</p>
+          <div class="controls-grid info-controls-grid">
             <div class="control-chip"><kbd>WASD</kbd> / <kbd>↑↓←→</kbd><span>Move</span></div>
-            <div class="control-chip"><kbd>E</kbd><span>Collect / Use</span></div>
-            <div class="control-chip"><kbd>C</kbd> / <kbd>R-Click</kbd><span>Defend</span></div>
-            <div class="control-chip"><kbd>Q</kbd> / <kbd>Space</kbd><span>Light / Flare</span></div>
+            <div class="control-chip"><kbd>Mouse</kbd><span>Aim Flashlight</span></div>
+            <div class="control-chip"><kbd>E</kbd><span>Collect / Use / Repair</span></div>
+            <div class="control-chip"><kbd>C</kbd> / <kbd>R-Click</kbd><span>Ward Shield</span></div>
+            <div class="control-chip"><kbd>Q</kbd><span>Toggle Light (Regen)</span></div>
+            <div class="control-chip"><kbd>Space</kbd> / <kbd>Click</kbd><span>Flare Pulse</span></div>
+            <div class="control-chip"><kbd>F</kbd><span>Quick-Stoke Fire</span></div>
+            <div class="control-chip"><kbd>Shift</kbd><span>Sprint</span></div>
+          </div>
+          <div class="supply-legend">
+            <div class="legend-item"><strong class="lg-wood">Wood [1]</strong><span>+22 Fuel &amp; +4 Camp HP</span></div>
+            <div class="legend-item"><strong class="lg-fuel">Fuel [2]</strong><span>+34 Fuel, +10 Light &amp; Lanterns</span></div>
+            <div class="legend-item"><strong class="lg-repair">Repair [3]</strong><span>+28 Camp HP &amp; Barricades</span></div>
           </div>
           <div class="overlay-actions">
-            <button class="btn btn-primary" id="startBtn" type="button">Begin Watch</button>
-            <button class="btn btn-secondary" id="openLevelSelectBtn" type="button">Select Night</button>
-            <button class="btn btn-ghost btn-small-muted" id="titleMuteBtn" type="button">Sound: ON</button>
+            <button class="btn btn-primary" id="instructionsBackBtn" type="button">Back</button>
           </div>
-          <p class="best-score-line" id="bestScoreLine"></p>
+        </div>
+      </section>
+
+      <!-- Settings Overlay -->
+      <section class="overlay-screen" id="settingsOverlay" aria-label="Settings">
+        <div class="overlay-card menu-forest-card compact-card">
+          <div class="overlay-kicker">PREFERENCES</div>
+          <h2 class="overlay-heading">SETTINGS</h2>
+          <div class="settings-list">
+            <div class="setting-row">
+              <div class="setting-info">
+                <span class="setting-name">Audio &amp; Ambience</span>
+                <span class="setting-desc">Campfire crackle, rain, forest wind &amp; SFX</span>
+              </div>
+              <button class="toggle-pill" id="settingSoundBtn" type="button" aria-pressed="true">ON</button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <span class="setting-name">Screen Shake</span>
+                <span class="setting-desc">Impact shake on flares, hits &amp; thunder</span>
+              </div>
+              <button class="toggle-pill" id="settingShakeBtn" type="button" aria-pressed="true">ON</button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <span class="setting-name">On-Screen Prompts</span>
+                <span class="setting-desc">Floating [E] labels and tutorial guidance</span>
+              </div>
+              <button class="toggle-pill" id="settingHintsBtn" type="button" aria-pressed="true">ON</button>
+            </div>
+          </div>
+          <div class="overlay-actions level-select-actions">
+            <button class="btn btn-primary" id="settingsBackBtn" type="button">Back</button>
+            <button class="btn btn-ghost btn-small-muted" id="settingsResetBtn" type="button">Reset Progress</button>
+          </div>
         </div>
       </section>
 
@@ -222,15 +287,22 @@
 
       <!-- Pause Overlay -->
       <section class="overlay-screen" id="pauseOverlay" aria-label="Paused">
-        <div class="overlay-card compact-card">
+        <div class="overlay-card menu-forest-card compact-card">
+          <div class="overlay-kicker" id="pauseNightKicker">NIGHT I</div>
           <h2 class="overlay-heading">WATCH PAUSED</h2>
-          <p class="overlay-sub">The courtyard awaits your command.</p>
-          <div class="overlay-actions">
-            <button class="btn btn-primary" id="resumeBtn" type="button">Resume</button>
-            <button class="btn btn-secondary" id="restartLevelBtn" type="button">Restart Night</button>
+          <p class="overlay-sub">The campfire flickers softly while you catch your breath.</p>
+          <div class="menu-divider" aria-hidden="true"><span>✦</span></div>
+          <div class="overlay-actions main-menu-primary">
+            <button class="btn btn-primary btn-hero" id="resumeBtn" type="button">Resume</button>
+          </div>
+          <div class="pause-grid">
+            <button class="btn btn-secondary" id="restartLevelBtn" type="button">Restart</button>
             <button class="btn btn-secondary" id="pauseSelectLevelBtn" type="button">Select Night</button>
-            <button class="btn btn-ghost" id="pauseMuteBtn" type="button">Sound: ON</button>
-            <button class="btn btn-ghost" id="titleBtn" type="button">Title Screen</button>
+            <button class="btn btn-secondary" id="pauseInstructionsBtn" type="button">Instructions</button>
+            <button class="btn btn-secondary" id="pauseSettingsBtn" type="button">Settings</button>
+          </div>
+          <div class="overlay-actions pause-footer">
+            <button class="btn btn-ghost btn-small-muted" id="titleBtn" type="button">Main Menu</button>
           </div>
         </div>
       </section>
