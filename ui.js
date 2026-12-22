@@ -110,6 +110,11 @@
             playTone(440, 440, 1.0, 'triangle', 0.08, 0.04);
             playTone(587.33, 587.33, 0.9, 'sine', 0.06, 0.18);
             break;
+          case 'block':
+            playNoise(0.14, 1800, 0.14);
+            playTone(620, 940, 0.12, 'triangle', 0.13);
+            playTone(880, 1180, 0.16, 'sine', 0.08, 0.04);
+            break;
           case 'damage':
             playNoise(0.22, 300, 0.22);
             playTone(150, 58, 0.28, 'sawtooth', 0.12);
@@ -163,6 +168,7 @@
       touchControls: document.getElementById('touchControls'),
       touchDpad: document.getElementById('touchDpad'),
       touchSprintBtn: document.getElementById('touchSprintBtn'),
+      touchDefendBtn: document.getElementById('touchDefendBtn'),
       touchFlareBtn: document.getElementById('touchFlareBtn')
     };
 
@@ -217,6 +223,7 @@
       });
     }
     bindHoldButton(els.touchSprintBtn, (active) => callbacks.onTouchInput('sprint', active));
+    bindHoldButton(els.touchDefendBtn, (active) => callbacks.onTouchInput('defend', active));
     if (els.touchFlareBtn) {
       els.touchFlareBtn.addEventListener('touchstart', (e) => {
         e.preventDefault();

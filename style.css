@@ -593,6 +593,12 @@ html, body {
   color: var(--amber-hot);
 }
 
+.defend-btn {
+  background: rgba(84, 152, 224, 0.25);
+  border-color: #96c7ff;
+  color: #e2f0ff;
+}
+
 .flare-btn {
   background: rgba(230, 140, 42, 0.3);
   border-color: #ffd175;

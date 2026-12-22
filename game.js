@@ -65,6 +65,7 @@
       left: false,
       right: false,
       sprint: false,
+      defend: false,
       pointerActive: false,
       pointerX: C.WORLD_W * 0.5,
       pointerY: C.WORLD_H * 0.5
@@ -583,25 +584,57 @@
           player.oil = Math.max(0, player.oil - result.oilDrain);
         }
         if (result.hitPlayer && player.invulnTimer <= 0) {
-          player.hp -= 1;
-          player.invulnTimer = 1.6;
           const dx = player.x - e.x;
           const dy = player.y - e.y;
           const d = Math.hypot(dx, dy) || 1;
-          player.vx = (dx / d) * 195;
-          player.vy = (dy / d) * 195;
-          e.vx = -(dx / d) * 140;
-          e.vy = -(dy / d) * 140;
-          e.stunTimer = 1.0;
+          const nx = dx / d;
+          const ny = dy / d;
 
-          addParticles(player.x, player.y, 18, '#e0525c', 45, 160, 0.25, 0.7);
-          addFloatingText(player.x, player.y - 18, '-1 VIT', '#ff8b94');
-          shake(8, 0.3);
-          ui.sound.play('damage');
+          // Physical sprite separation so player & enemy never clip inside each other
+          const minSep = player.radius + e.radius + 2;
+          if (d < minSep) {
+            const push = (minSep - d) * 0.55;
+            player.x += nx * push;
+            player.y += ny * push;
+            e.x -= nx * push;
+            e.y -= ny * push;
+            C.resolveCircleWalls(player, level.walls);
+            C.resolveCircleWalls(e, level.walls);
+          }
 
-          if (player.hp <= 0) {
-            handleGameOver('A forest spirit claimed the watchman.');
-            return;
+          if (player.canBlockAttack(e.x, e.y)) {
+            // Heroic shield block! Zero HP damage, knocks back & briefly stuns attacker.
+            player.oil = Math.max(0, player.oil - 6);
+            player.defendFlash = 0.28;
+            player.invulnTimer = 0.38;
+            e.vx = -nx * 235;
+            e.vy = -ny * 235;
+            e.stunTimer = e.type === 'warden' ? 1.4 : 2.1;
+            player.vx = nx * 65;
+            player.vy = ny * 65;
+
+            addParticles((player.x + e.x) * 0.5, (player.y + e.y) * 0.5, 16, '#ffe59c', 50, 175, 0.2, 0.55);
+            addFloatingText(player.x, player.y - 20, 'BLOCKED!', '#ffe89c');
+            shake(5, 0.18);
+            ui.sound.play('block');
+          } else {
+            player.hp -= 1;
+            player.invulnTimer = 1.6;
+            player.vx = nx * 195;
+            player.vy = ny * 195;
+            e.vx = -nx * 140;
+            e.vy = -ny * 140;
+            e.stunTimer = 1.0;
+
+            addParticles(player.x, player.y, 18, '#e0525c', 45, 160, 0.25, 0.7);
+            addFloatingText(player.x, player.y - 18, '-1 VIT', '#ff8b94');
+            shake(8, 0.3);
+            ui.sound.play('damage');
+
+            if (player.hp <= 0) {
+              handleGameOver('A forest spirit claimed the watchman.');
+              return;
+            }
           }
         }
       }
@@ -799,6 +832,7 @@
       else if (code === 'KeyA' || code === 'ArrowLeft') input.left = isDown;
       else if (code === 'KeyD' || code === 'ArrowRight') input.right = isDown;
       else if (code === 'ShiftLeft' || code === 'ShiftRight') input.sprint = isDown;
+      else if (code === 'KeyE' || code === 'KeyK') input.defend = isDown;
       else if (isDown && !e.repeat) {
         if (code === 'Space') {
           if (mode === 'playing') triggerFlare();
@@ -818,7 +852,11 @@
     window.addEventListener('keydown', (e) => handleKey(e, true));
     window.addEventListener('keyup', (e) => handleKey(e, false));
     window.addEventListener('blur', () => {
-      input.up = input.down = input.left = input.right = input.sprint = false;
+      input.up = input.down = input.left = input.right = input.sprint = input.defend = false;
+    });
+
+    canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
     });
 
     canvas.addEventListener('pointermove', (e) => {
@@ -829,14 +867,24 @@
     });
 
     canvas.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 && e.pointerType === 'mouse') return;
       ui.sound.unlock();
       const pos = screenToWorld(e.clientX, e.clientY);
       input.pointerX = pos.x;
       input.pointerY = pos.y;
       input.pointerActive = true;
-      if (mode === 'playing') {
+      if (e.button === 2) {
+        e.preventDefault();
+        input.defend = true;
+        return;
+      }
+      if (e.button === 0 && mode === 'playing') {
         triggerFlare();
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (e.button === 2) {
+        input.defend = false;
       }
     });
 
@@ -847,7 +895,17 @@
       currentNight,
       score,
       bestScore,
-      player: player ? { x: Math.round(player.x), y: Math.round(player.y), hp: player.hp, oil: Math.round(player.oil), flares: player.flares } : null,
+      player: player ? {
+        x: Math.round(player.x),
+        y: Math.round(player.y),
+        hp: player.hp,
+        oil: Math.round(player.oil),
+        flares: player.flares,
+        animState: player.animState,
+        animFrame: player.animFrame,
+        facing: player.facing,
+        defending: player.defending
+      } : null,
       gateOpen: level ? level.gate.open : false,
       counts: level ? NW.Resources.getCounts(level.braziers, level.resources) : null
     });
