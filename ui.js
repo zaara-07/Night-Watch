@@ -174,8 +174,11 @@
       healthPips: document.getElementById('healthPips'),
       oilBar: document.getElementById('oilBar'),
       oilPct: document.getElementById('oilPct'),
+      lightLabel: document.getElementById('lightLabel'),
       campHpBar: document.getElementById('campHpBar'),
+      campHpPct: document.getElementById('campHpPct'),
       campFuelBar: document.getElementById('campFuelBar'),
+      campFuelPct: document.getElementById('campFuelPct'),
       inventoryDock: document.getElementById('inventoryDock'),
       slotWood: document.getElementById('slotWood'),
       slotFuel: document.getElementById('slotFuel'),
@@ -183,6 +186,7 @@
       woodCount: document.getElementById('woodCount'),
       fuelCount: document.getElementById('fuelCount'),
       repairCount: document.getElementById('repairCount'),
+      brazierMiniCount: document.getElementById('brazierMiniCount'),
       tutorialCard: document.getElementById('tutorialCard'),
       tutKicker: document.getElementById('tutKicker'),
       tutText: document.getElementById('tutText'),
@@ -422,17 +426,29 @@
       if (els.oilPct) {
         els.oilPct.textContent = `${oilPct}%`;
         els.oilPct.classList.toggle('regen', isRegen);
+        els.oilPct.classList.toggle('low', !isRegen && oilPct <= 25);
+      }
+      if (els.lightLabel) {
+        els.lightLabel.textContent = isRegen ? 'REGEN' : 'LIGHT';
       }
 
       if (els.campHpBar && snapshot.campMaxHp > 0) {
         const chpPct = Math.max(0, Math.min(100, Math.round((snapshot.campHp / snapshot.campMaxHp) * 100)));
         els.campHpBar.style.width = `${chpPct}%`;
         els.campHpBar.classList.toggle('low', chpPct <= 30);
+        if (els.campHpPct) {
+          els.campHpPct.textContent = `${chpPct}%`;
+          els.campHpPct.classList.toggle('low', chpPct <= 30);
+        }
       }
       if (els.campFuelBar && snapshot.campMaxFuel > 0) {
         const cfPct = Math.max(0, Math.min(100, Math.round((snapshot.campFuel / snapshot.campMaxFuel) * 100)));
         els.campFuelBar.style.width = `${cfPct}%`;
         els.campFuelBar.classList.toggle('low', cfPct <= 28);
+        if (els.campFuelPct) {
+          els.campFuelPct.textContent = `${cfPct}%`;
+          els.campFuelPct.classList.toggle('low', cfPct <= 28);
+        }
       }
 
       if (snapshot.inventory) {
@@ -454,17 +470,23 @@
         }
       }
 
+      if (els.brazierMiniCount) {
+        els.brazierMiniCount.textContent = `${snapshot.litBraziers}/${snapshot.totalBraziers}`;
+      }
       els.brazierCount.textContent = `${snapshot.litBraziers} / ${snapshot.totalBraziers}`;
       els.keyCount.textContent = `${snapshot.keysCollected} / ${snapshot.totalKeys}`;
       if (snapshot.useClockDisplay) {
         els.clockDisplay.textContent = formatClock(snapshot.dawnProgress);
+        els.clockDisplay.classList.toggle('urgent', snapshot.survivalRemaining !== null && snapshot.survivalRemaining <= 20);
       } else if (snapshot.survivalRemaining !== null && snapshot.survivalRemaining !== undefined) {
         const secs = Math.max(0, Math.ceil(snapshot.survivalRemaining));
         const mm = Math.floor(secs / 60);
         const ss = String(secs % 60).padStart(2, '0');
         els.clockDisplay.textContent = `${mm}:${ss}`;
+        els.clockDisplay.classList.toggle('urgent', secs <= 15);
       } else {
         els.clockDisplay.textContent = formatClock(snapshot.dawnProgress);
+        els.clockDisplay.classList.remove('urgent');
       }
       els.scoreDisplay.textContent = String(snapshot.score);
 

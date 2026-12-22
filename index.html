@@ -10,59 +10,100 @@
 </head>
 <body>
   <div class="game-shell">
-    <!-- Top HUD Bar (always clear of the playable courtyard) -->
+    <!-- Top HUD Bar (clean 3-zone layout, always clear of the playable forest) -->
     <header class="hud-bar" id="hudBar" aria-label="Game status">
+      <!-- Left: Core Camp & Flashlight Meters -->
       <div class="hud-group hud-left">
-        <div class="hud-badge night-badge" id="nightDisplay">NIGHT I</div>
-        <div class="hud-stat" title="Watchman Health">
-          <span class="hud-label">VIT</span>
+        <div class="hud-meter-chip" title="Camp Health">
+          <svg class="svg-ico camp-ico" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="2" y="1" width="8" height="6" fill="#59d48c"/>
+            <rect x="3" y="7" width="6" height="2" fill="#3da86d"/>
+            <rect x="4" y="9" width="4" height="2" fill="#2c7d51"/>
+            <rect x="5" y="2" width="2" height="5" fill="#e8fff2"/>
+            <rect x="4" y="3" width="4" height="2" fill="#e8fff2"/>
+          </svg>
+          <div class="meter-stack">
+            <div class="meter-head">
+              <span class="hud-label">CAMP</span>
+              <span class="hud-pct camp-pct" id="campHpPct">100%</span>
+            </div>
+            <div class="meter-track camp-track">
+              <div class="meter-fill camp-fill" id="campHpBar"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-meter-chip" title="Campfire Fuel (Add Wood/Fuel [E] or [F] near fire)">
+          <svg class="svg-ico fuel-ico" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="5" y="1" width="2" height="2" fill="#ff731d"/>
+            <rect x="4" y="3" width="4" height="2" fill="#ff8f24"/>
+            <rect x="3" y="5" width="6" height="5" fill="#ffaa38"/>
+            <rect x="4" y="6" width="4" height="4" fill="#ffe28a"/>
+            <rect x="5" y="8" width="2" height="2" fill="#fff7d1"/>
+          </svg>
+          <div class="meter-stack">
+            <div class="meter-head">
+              <span class="hud-label">FUEL</span>
+              <span class="hud-pct fuel-pct" id="campFuelPct">100%</span>
+            </div>
+            <div class="meter-track camp-track">
+              <div class="meter-fill fuel-fill" id="campFuelBar"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-meter-chip" title="Flashlight Energy (Q to toggle / auto-recharges)">
+          <svg class="svg-ico light-ico" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="2" y="4" width="5" height="4" fill="#d9a652"/>
+            <rect x="7" y="3" width="2" height="6" fill="#f0c878"/>
+            <rect x="9" y="2" width="2" height="8" fill="#fff3b8"/>
+            <rect x="3" y="5" width="3" height="2" fill="#6b4e22"/>
+          </svg>
+          <div class="meter-stack">
+            <div class="meter-head">
+              <span class="hud-label" id="lightLabel">LIGHT</span>
+              <span class="hud-pct" id="oilPct">100%</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill oil-fill" id="oilBar"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Level & Timer -->
+      <div class="hud-group hud-center">
+        <div class="level-timer-pill">
+          <span class="night-badge" id="nightDisplay">NIGHT I</span>
+          <span class="hud-divider" aria-hidden="true"></span>
+          <svg class="svg-ico clock-ico" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="3" y="1" width="6" height="10" fill="#c99543"/>
+            <rect x="1" y="3" width="10" height="6" fill="#c99543"/>
+            <rect x="3" y="2" width="6" height="8" fill="#132036"/>
+            <rect x="2" y="3" width="8" height="6" fill="#132036"/>
+            <rect x="5" y="3" width="1" height="4" fill="#ffe294"/>
+            <rect x="6" y="6" width="3" height="1" fill="#ffe294"/>
+          </svg>
+          <span class="hud-value clock-value" id="clockDisplay">1:05</span>
+        </div>
+      </div>
+
+      <!-- Right: Vitals, Flares, Score & Buttons -->
+      <div class="hud-group hud-right">
+        <div class="hud-stat vit-stat" title="Watchman Health">
           <div class="health-pips" id="healthPips" aria-label="Health pips"></div>
         </div>
-        <div class="hud-stat oil-stat" title="Flashlight Energy (Q to toggle / auto-regens)">
-          <span class="hud-label">LIGHT</span>
-          <div class="meter-track">
-            <div class="meter-fill oil-fill" id="oilBar"></div>
-          </div>
-          <span class="hud-pct" id="oilPct">100%</span>
-        </div>
-        <div class="hud-stat camp-stat" title="Central Camp Health">
-          <span class="hud-label">CAMP</span>
-          <div class="meter-track camp-track">
-            <div class="meter-fill camp-fill" id="campHpBar"></div>
-          </div>
-        </div>
-        <div class="hud-stat fuel-stat" title="Campfire Fuel (Press F near fire to stoke)">
-          <span class="hud-label">FUEL</span>
-          <div class="meter-track camp-track">
-            <div class="meter-fill fuel-fill" id="campFuelBar"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="hud-group hud-center">
-        <div class="hud-stat" title="Braziers Lit">
-          <span class="hud-icon flame-icon" aria-hidden="true"></span>
-          <span class="hud-value" id="brazierCount">0 / 3</span>
-        </div>
-        <div class="hud-divider" aria-hidden="true"></div>
-        <div class="hud-stat" title="Relic Keys Collected">
-          <span class="hud-icon key-icon" aria-hidden="true"></span>
-          <span class="hud-value" id="keyCount">0 / 2</span>
-        </div>
-        <div class="hud-divider" aria-hidden="true"></div>
-        <div class="hud-stat" title="Night Clock">
-          <span class="hud-value clock-value" id="clockDisplay">12:00 AM</span>
-        </div>
-      </div>
-
-      <div class="hud-group hud-right">
-        <div class="hud-stat" title="Flare Charges">
-          <span class="hud-label">FLARE</span>
+        <div class="hud-stat flare-stat" title="Flare Charges (Space / Click)">
           <div class="flare-pips" id="flarePips" aria-label="Flare charges"></div>
         </div>
-        <div class="hud-stat score-stat" title="Score">
-          <span class="hud-label">PTS</span>
-          <span class="hud-value" id="scoreDisplay">0</span>
+        <div class="score-pill" title="Score">
+          <svg class="svg-ico star-ico" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="5" y="1" width="2" height="10" fill="#ffe294"/>
+            <rect x="1" y="5" width="10" height="2" fill="#ffe294"/>
+            <rect x="3" y="3" width="6" height="6" fill="#ffba42"/>
+            <rect x="5" y="5" width="2" height="2" fill="#fff7d1"/>
+          </svg>
+          <span class="hud-value score-value" id="scoreDisplay">0</span>
         </div>
         <button class="icon-btn" id="muteBtn" type="button" aria-label="Toggle sound" title="Toggle sound (M)">
           <span id="muteIcon">♪</span>
@@ -71,6 +112,9 @@
           <span id="pauseIcon">❚❚</span>
         </button>
       </div>
+      <!-- Hidden legacy counters kept only for clean compatibility -->
+      <span id="brazierCount" hidden>0 / 0</span>
+      <span id="keyCount" hidden>0 / 0</span>
     </header>
 
     <!-- Single-Screen Canvas Stage -->
@@ -87,26 +131,58 @@
         <div class="tut-checks" id="tutChecks"></div>
       </aside>
 
-      <!-- Collected Resources Inventory Dock -->
+      <!-- Collected Resources Inventory Dock (crisp pixel-art SVG icons!) -->
       <div class="inventory-dock" id="inventoryDock" aria-label="Collected camp supplies">
         <button class="inv-slot" id="slotWood" type="button" title="Use Wood at campfire [1] (+22 Fuel, +4 Camp HP)">
           <span class="inv-key">1</span>
-          <span class="inv-icon wood-icon" aria-hidden="true"></span>
+          <svg class="inv-svg" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="1" y="5" width="10" height="5" fill="#4d2f1d"/>
+            <rect x="2" y="3" width="8" height="5" fill="#73482b"/>
+            <rect x="2" y="5" width="3" height="3" fill="#c9986b"/>
+            <rect x="7" y="4" width="3" height="3" fill="#d9ab7c"/>
+            <rect x="5" y="3" width="2" height="7" fill="#a8844c"/>
+          </svg>
           <span class="inv-name">WOOD</span>
           <span class="inv-count" id="woodCount">0</span>
+          <span class="inv-dot" aria-hidden="true"></span>
         </button>
         <button class="inv-slot" id="slotFuel" type="button" title="Use Fuel at campfire [2] (+34 Fuel, +10 Light)">
           <span class="inv-key">2</span>
-          <span class="inv-icon fuel-icon" aria-hidden="true"></span>
+          <svg class="inv-svg" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="4" y="1" width="4" height="2" fill="#d9b25f"/>
+            <rect x="8" y="0" width="2" height="2" fill="#ffe08a"/>
+            <rect x="2" y="3" width="8" height="8" fill="#9e3320"/>
+            <rect x="3" y="4" width="6" height="6" fill="#e05b2b"/>
+            <rect x="4" y="5" width="4" height="4" fill="#ffaa38"/>
+            <rect x="5" y="6" width="2" height="2" fill="#fff1ad"/>
+          </svg>
           <span class="inv-name">FUEL</span>
           <span class="inv-count" id="fuelCount">0</span>
+          <span class="inv-dot" aria-hidden="true"></span>
         </button>
-        <button class="inv-slot" id="slotRepair" type="button" title="Use Repair Supplies at campfire [3] (+28 Camp HP)">
+        <button class="inv-slot" id="slotRepair" type="button" title="Use Repair Supplies at campfire/barricade [3] (+28 Camp HP)">
           <span class="inv-key">3</span>
-          <span class="inv-icon repair-icon" aria-hidden="true"></span>
+          <svg class="inv-svg" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="4" y="1" width="4" height="2" fill="#b8a074"/>
+            <rect x="1" y="3" width="10" height="8" fill="#28453a"/>
+            <rect x="2" y="4" width="8" height="6" fill="#3f7359"/>
+            <rect x="2" y="4" width="8" height="1" fill="#7cd1a0"/>
+            <rect x="5" y="5" width="2" height="4" fill="#e8fff0"/>
+            <rect x="4" y="6" width="4" height="2" fill="#e8fff0"/>
+          </svg>
           <span class="inv-name">REPAIR</span>
           <span class="inv-count" id="repairCount">0</span>
+          <span class="inv-dot" aria-hidden="true"></span>
         </button>
+        <span class="inv-divider" aria-hidden="true"></span>
+        <div class="inv-hint" id="brazierChip" title="Lit Trail Braziers">
+          <svg class="inv-svg-sm" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="3" y="7" width="6" height="4" fill="#5a6b82"/>
+            <rect x="4" y="3" width="4" height="4" fill="#ff9a3c"/>
+            <rect x="5" y="4" width="2" height="3" fill="#fff0ad"/>
+          </svg>
+          <span id="brazierMiniCount">0/3</span>
+        </div>
       </div>
 
       <!-- Title Overlay -->
