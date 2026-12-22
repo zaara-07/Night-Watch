@@ -199,6 +199,8 @@
       bestScoreLine: document.getElementById('bestScoreLine'),
 
       titleOverlay: document.getElementById('titleOverlay'),
+      levelSelectOverlay: document.getElementById('levelSelectOverlay'),
+      levelGrid: document.getElementById('levelGrid'),
       pauseOverlay: document.getElementById('pauseOverlay'),
       levelCompleteOverlay: document.getElementById('levelCompleteOverlay'),
       victoryOverlay: document.getElementById('victoryOverlay'),
@@ -226,6 +228,16 @@
       sound.unlock();
       callbacks.onStart();
     });
+    document.getElementById('openLevelSelectBtn').addEventListener('click', () => {
+      sound.unlock();
+      callbacks.onOpenLevelSelect();
+    });
+    document.getElementById('levelSelectBackBtn').addEventListener('click', callbacks.onCloseLevelSelect);
+    document.getElementById('resetProgressBtn').addEventListener('click', callbacks.onResetProgress);
+    document.getElementById('pauseSelectLevelBtn').addEventListener('click', callbacks.onOpenLevelSelect);
+    document.getElementById('completeSelectLevelBtn').addEventListener('click', callbacks.onOpenLevelSelect);
+    document.getElementById('victorySelectLevelBtn').addEventListener('click', callbacks.onOpenLevelSelect);
+    document.getElementById('gameOverSelectLevelBtn').addEventListener('click', callbacks.onOpenLevelSelect);
     document.getElementById('resumeBtn').addEventListener('click', callbacks.onResume);
     document.getElementById('restartLevelBtn').addEventListener('click', callbacks.onRestartLevel);
     document.getElementById('titleBtn').addEventListener('click', callbacks.onReturnTitle);
@@ -310,6 +322,7 @@
     function setMode(mode) {
       const map = {
         title: els.titleOverlay,
+        levelSelect: els.levelSelectOverlay,
         paused: els.pauseOverlay,
         levelComplete: els.levelCompleteOverlay,
         victory: els.victoryOverlay,
@@ -320,6 +333,50 @@
       els.touchControls.classList.toggle('active', mode === 'playing');
       if (els.inventoryDock) els.inventoryDock.classList.toggle('active', mode === 'playing');
       if (els.tutorialCard && mode !== 'playing') els.tutorialCard.classList.remove('active');
+    }
+
+    const LEVEL_META = [
+      { night: 1, roman: 'I',   name: 'The First Watch',    desc: 'Two-step tutorial · 1 shadow · 1:05' },
+      { night: 2, roman: 'II',  name: 'Double Trouble',     desc: '2 flanks at once · Moving orbs · 1:25' },
+      { night: 3, roman: 'III', name: 'The Fogbound Watch', desc: 'Thick fog · 3 targets · Lanterns · 1:40' },
+      { night: 4, roman: 'IV',  name: 'The Stormbound Watch', desc: 'Rain & wind · Logs · Barricades · 1:55' },
+      { night: 5, roman: 'V',   name: 'Until Sunrise',      desc: 'All threats · 3 phases · 6:00 AM' }
+    ];
+
+    function renderLevelSelect(progress) {
+      if (!els.levelGrid) return;
+      const unlockedUpTo = progress.unlockedUpTo || 1;
+      const completedSet = new Set(progress.completed || []);
+      const levelBests = progress.levelBest || {};
+
+      els.levelGrid.innerHTML = LEVEL_META.map((info) => {
+        const isCompleted = completedSet.has(info.night);
+        const isUnlocked = info.night <= unlockedUpTo;
+        const statusCls = isCompleted ? 'completed' : (isUnlocked ? 'unlocked' : 'locked');
+        const badgeCls = isCompleted ? 'status-completed' : (isUnlocked ? 'status-unlocked' : 'status-locked');
+        const badgeLabel = isCompleted ? '✓ COMPLETED' : (isUnlocked ? 'PLAY' : '🔒 LOCKED');
+        const footerLeft = levelBests[info.night] ? `BEST ${levelBests[info.night]}` : (isUnlocked ? 'READY' : `CLEAR NIGHT ${info.night - 1}`);
+        const footerRight = isCompleted ? 'REPLAY →' : (isUnlocked ? 'ENTER →' : '');
+
+        return `<button class="level-card ${statusCls}" type="button" data-night="${info.night}" ${isUnlocked ? '' : 'disabled'} aria-label="Night ${info.roman}: ${info.name} (${badgeLabel})">
+          <div class="lc-top">
+            <span class="lc-num">NIGHT ${info.roman}</span>
+            <span class="lc-status ${badgeCls}">${badgeLabel}</span>
+          </div>
+          <div class="lc-name">${info.name}</div>
+          <div class="lc-desc">${info.desc}</div>
+          <div class="lc-footer"><span>${footerLeft}</span><span>${footerRight}</span></div>
+        </button>`;
+      }).join('');
+
+      els.levelGrid.querySelectorAll('.level-card:not([disabled])').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sound.unlock();
+          sound.play('click');
+          const nightNum = parseInt(btn.getAttribute('data-night'), 10);
+          if (nightNum >= 1) callbacks.onSelectLevel(nightNum);
+        });
+      });
     }
 
     function updateTutorial(tut) {
@@ -456,6 +513,7 @@
     return {
       sound,
       setMode,
+      renderLevelSelect,
       showToast,
       updateHUD,
       updateTutorial,

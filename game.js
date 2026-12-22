@@ -3,6 +3,30 @@
 
   const C = NW.Collision;
   const BEST_SCORE_KEY = 'nightwatch_best_score_v1';
+  const PROGRESS_KEY = 'nightwatch_progress_v1';
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(PROGRESS_KEY);
+      if (!raw) return { unlockedUpTo: 1, completed: [], levelBest: {} };
+      const parsed = JSON.parse(raw);
+      return {
+        unlockedUpTo: Math.max(1, Math.min(NW.Levels.TOTAL_CAMPAIGN_NIGHTS, parseInt(parsed.unlockedUpTo, 10) || 1)),
+        completed: Array.isArray(parsed.completed) ? parsed.completed : [],
+        levelBest: parsed.levelBest && typeof parsed.levelBest === 'object' ? parsed.levelBest : {}
+      };
+    } catch (_e) {
+      return { unlockedUpTo: 1, completed: [], levelBest: {} };
+    }
+  }
+
+  function saveProgress(prog) {
+    try {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(prog));
+    } catch (_e) {
+      // Ignore storage errors in restricted contexts.
+    }
+  }
 
   // Crisp native pixel-art resolution (24x14 tiles @ 20x20 art pixels = 480x280, scaled 2x!)
   const PIX_W = C.WORLD_W / 2;
@@ -66,6 +90,8 @@
     let score = 0;
     let nightStartScore = 0;
     let bestScore = loadBestScore();
+    let progress = loadProgress();
+    let prevModeBeforeSelect = 'title';
     let elapsedNight = 0;
     let totalTime = 0;
     let footstepTimer = 0;
@@ -87,6 +113,23 @@
 
     const ui = NW.UI.createUI({
       onStart: startNewGame,
+      onOpenLevelSelect: openLevelSelect,
+      onCloseLevelSelect: closeLevelSelect,
+      onSelectLevel: (nightNum) => {
+        if (nightNum <= progress.unlockedUpTo) {
+          score = 0;
+          nightStartScore = 0;
+          inventory = { wood: 0, fuel: 0, repair: 0 };
+          nightStartInventory = { wood: 0, fuel: 0, repair: 0 };
+          startNight(nightNum, false);
+        }
+      },
+      onResetProgress: () => {
+        progress = { unlockedUpTo: 1, completed: [], levelBest: {} };
+        saveProgress(progress);
+        ui.renderLevelSelect(progress);
+        ui.showToast('PROGRESS RESET', 1800);
+      },
       onResume: () => setPaused(false),
       onRestartLevel: () => startNight(currentNight, true),
       onReturnTitle: returnToTitle,
@@ -262,6 +305,23 @@
       mode = 'title';
       ui.setMode('title');
       syncHUD();
+    }
+
+    function openLevelSelect() {
+      prevModeBeforeSelect = mode === 'levelSelect' ? 'title' : mode;
+      ui.renderLevelSelect(progress);
+      mode = 'levelSelect';
+      ui.setMode('levelSelect');
+    }
+
+    function closeLevelSelect() {
+      if (prevModeBeforeSelect === 'paused') {
+        mode = 'paused';
+        ui.setMode('paused');
+      } else {
+        mode = 'title';
+        ui.setMode('title');
+      }
     }
 
     function setPaused(paused) {
@@ -475,6 +535,22 @@
         bestScore = score;
         saveBestScore(bestScore);
       }
+
+      // Mark this night completed & unlock the next night immediately!
+      if (!progress.completed.includes(currentNight)) {
+        progress.completed.push(currentNight);
+      }
+      const nextUnlock = Math.min(NW.Levels.TOTAL_CAMPAIGN_NIGHTS, currentNight + 1);
+      if (nextUnlock > progress.unlockedUpTo) {
+        progress.unlockedUpTo = nextUnlock;
+      }
+      const nightRunScore = Math.max(0, score - nightStartScore);
+      const prevBest = progress.levelBest[currentNight] || 0;
+      if (nightRunScore > prevBest) {
+        progress.levelBest[currentNight] = nightRunScore;
+      }
+      saveProgress(progress);
+
       ui.sound.play('victory');
       syncHUD();
 
@@ -1911,7 +1987,8 @@
           else if (mode === 'levelComplete' || mode === 'victory') startNight(currentNight + 1, false);
           else if (mode === 'gameOver') startNight(currentNight, true);
         } else if (code === 'KeyP' || code === 'Escape') {
-          togglePause();
+          if (mode === 'levelSelect') closeLevelSelect();
+          else togglePause();
         } else if (code === 'KeyF' && mode === 'playing') {
           stokeCampfire();
         } else if (code === 'KeyQ' && mode === 'playing') {
@@ -1977,6 +2054,11 @@
       currentNight,
       score,
       bestScore,
+      progress: {
+        unlockedUpTo: progress.unlockedUpTo,
+        completed: [...progress.completed],
+        levelBest: { ...progress.levelBest }
+      },
       player: player ? {
         x: Math.round(player.x),
         y: Math.round(player.y),

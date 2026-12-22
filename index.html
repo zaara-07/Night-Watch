@@ -123,8 +123,23 @@
           </div>
           <div class="overlay-actions">
             <button class="btn btn-primary" id="startBtn" type="button">Begin Watch</button>
+            <button class="btn btn-secondary" id="openLevelSelectBtn" type="button">Select Night</button>
           </div>
           <p class="best-score-line" id="bestScoreLine"></p>
+        </div>
+      </section>
+
+      <!-- Five-Level Selection Overlay -->
+      <section class="overlay-screen" id="levelSelectOverlay" aria-label="Level selection">
+        <div class="overlay-card level-select-card">
+          <div class="overlay-kicker">THE WATCHMAN'S LOG</div>
+          <h2 class="overlay-heading">SELECT NIGHT</h2>
+          <p class="overlay-sub">Complete each night to unlock the next. Replay any cleared night anytime.</p>
+          <div class="level-grid" id="levelGrid" role="list"></div>
+          <div class="overlay-actions level-select-actions">
+            <button class="btn btn-ghost" id="levelSelectBackBtn" type="button">Back</button>
+            <button class="btn btn-ghost btn-small-muted" id="resetProgressBtn" type="button">Reset Progress</button>
+          </div>
         </div>
       </section>
 
@@ -136,6 +151,7 @@
           <div class="overlay-actions">
             <button class="btn btn-primary" id="resumeBtn" type="button">Resume</button>
             <button class="btn btn-secondary" id="restartLevelBtn" type="button">Restart Night</button>
+            <button class="btn btn-secondary" id="pauseSelectLevelBtn" type="button">Select Night</button>
             <button class="btn btn-ghost" id="titleBtn" type="button">Title Screen</button>
           </div>
         </div>
@@ -149,6 +165,7 @@
           <div class="summary-grid" id="completeSummary"></div>
           <div class="overlay-actions">
             <button class="btn btn-primary" id="nextNightBtn" type="button">Next Night</button>
+            <button class="btn btn-secondary" id="completeSelectLevelBtn" type="button">Select Night</button>
           </div>
         </div>
       </section>
@@ -162,7 +179,8 @@
           <div class="summary-grid" id="victorySummary"></div>
           <div class="overlay-actions">
             <button class="btn btn-primary" id="playAgainBtn" type="button">Play Again</button>
-            <button class="btn btn-secondary" id="endlessBtn" type="button">Continue Watch</button>
+            <button class="btn btn-secondary" id="victorySelectLevelBtn" type="button">Select Night</button>
+            <button class="btn btn-ghost" id="endlessBtn" type="button">Continue Watch</button>
           </div>
         </div>
       </section>
@@ -176,6 +194,7 @@
           <div class="summary-grid" id="gameOverSummary"></div>
           <div class="overlay-actions">
             <button class="btn btn-primary" id="retryBtn" type="button">Retry Night</button>
+            <button class="btn btn-secondary" id="gameOverSelectLevelBtn" type="button">Select Night</button>
             <button class="btn btn-ghost" id="gameOverTitleBtn" type="button">Title Screen</button>
           </div>
         </div>
