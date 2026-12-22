@@ -160,12 +160,36 @@ html, body {
 
 /* Oil Meter */
 .meter-track {
-  width: 92px;
+  width: 68px;
   height: 10px;
   background: rgba(255, 255, 255, 0.09);
   border: 1px solid rgba(214, 168, 92, 0.3);
   border-radius: 999px;
   overflow: hidden;
+}
+
+.camp-track {
+  width: 58px;
+}
+
+.camp-fill {
+  background: linear-gradient(90deg, #2d9e64 0%, #59d48c 100%);
+  box-shadow: 0 0 8px rgba(89, 212, 140, 0.45);
+}
+
+.camp-fill.low {
+  background: linear-gradient(90deg, #a82832 0%, #e0525c 70%, #ff8b6b 100%);
+  animation: pulseLow 0.65s ease-in-out infinite alternate;
+}
+
+.fuel-fill {
+  background: linear-gradient(90deg, #d85c1e 0%, #ff9d3b 70%, #ffd56e 100%);
+  box-shadow: 0 0 8px rgba(255, 157, 59, 0.48);
+}
+
+.fuel-fill.low {
+  background: linear-gradient(90deg, #8f222c 0%, #e0525c 80%);
+  animation: pulseLow 0.65s ease-in-out infinite alternate;
 }
 
 .meter-fill {
@@ -605,15 +629,22 @@ html, body {
 }
 
 /* ---------- Responsive Narrow Screens ---------- */
+@media (max-width: 960px) {
+  .hud-label { display: none; }
+  .meter-track { width: 52px; }
+  .camp-track { width: 44px; }
+}
+
 @media (max-width: 780px) {
   :root { --hud-height: 46px; }
-  .hud-bar { padding: 0 8px; gap: 6px; }
-  .hud-group { gap: 6px; }
-  .hud-badge { font-size: 0.68rem; padding: 3px 7px; letter-spacing: 0.08em; }
-  .meter-track { width: 58px; height: 8px; }
+  .hud-bar { padding: 0 8px; gap: 5px; }
+  .hud-group { gap: 5px; }
+  .hud-badge { font-size: 0.65rem; padding: 3px 6px; letter-spacing: 0.06em; }
+  .meter-track { width: 42px; height: 8px; }
+  .camp-track { width: 38px; }
   .hud-label { display: none; }
   .score-stat { display: none; }
-  .clock-value { min-width: 58px; font-size: 0.78rem; }
+  .clock-value { min-width: 52px; font-size: 0.74rem; }
   .stage { padding: 6px; }
   .overlay-card { padding: 20px 18px; }
   .controls-grid { grid-template-columns: 1fr; }

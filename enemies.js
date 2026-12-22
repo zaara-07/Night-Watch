@@ -6,26 +6,41 @@
   const SPECS = {
     stalker: {
       radius: 11.5,
+      maxHp: 1.0, // ~1.0s of flashlight beam to banish
       patrolSpeed: 64,
-      chaseSpeed: 116,
-      fleeSpeed: 132,
-      aggroRange: 175,
+      chaseSpeed: 98,
+      raidSpeed: 58,
+      fleeSpeed: 126,
+      aggroRange: 165,
+      campDamage: 14,
+      fuelDrain: 4,
+      scoreValue: 120,
       eyeColor: '#ff5263'
     },
     wisp: {
       radius: 9.5,
+      maxHp: 0.75, // fast to scatter with flashlight!
       patrolSpeed: 76,
-      chaseSpeed: 104,
-      fleeSpeed: 145,
-      aggroRange: 210,
+      chaseSpeed: 96,
+      raidSpeed: 68,
+      fleeSpeed: 138,
+      aggroRange: 195,
+      campDamage: 8,
+      fuelDrain: 10, // wisps love siphoning fire fuel!
+      scoreValue: 100,
       eyeColor: '#c98aff'
     },
     warden: {
       radius: 14.5,
-      patrolSpeed: 54,
-      chaseSpeed: 88,
-      fleeSpeed: 72,
-      aggroRange: 165,
+      maxHp: 2.2, // tough armored forest spirit
+      patrolSpeed: 52,
+      chaseSpeed: 76,
+      raidSpeed: 46,
+      fleeSpeed: 62,
+      aggroRange: 155,
+      campDamage: 22,
+      fuelDrain: 6,
+      scoreValue: 220,
       eyeColor: '#ff9642'
     }
   };
@@ -42,40 +57,83 @@
       type: def.type,
       x: start.x,
       y: start.y,
+      spawnX: start.x,
+      spawnY: start.y,
       vx: 0,
       vy: 0,
       radius: spec.radius,
       speedScale: def.speedScale || 1,
       waypoints: def.waypoints,
       wpIndex: 1 % def.waypoints.length,
-      state: 'patrol',
+      maxHp: spec.maxHp,
+      hp: spec.maxHp,
+      state: 'patrol', // patrol | raid | chase | flee | stunned
       stateTimer: 0,
+      raidTimer: 4.5 + (def.seed || 0) * 1.8, // brief patrol before raiding central camp
+      campAttackCooldown: 0,
+      burnFlash: 0,
+      inBeam: false,
       stunTimer: 0,
+      respawnTimer: 0,
+      banished: false,
       facing: 0,
       seed: def.seed || 0,
       spec,
 
-      update(dt, player, level, braziers, time) {
+      respawn() {
+        this.x = this.spawnX;
+        this.y = this.spawnY;
+        this.vx = 0;
+        this.vy = 0;
+        this.hp = this.maxHp;
+        this.state = 'patrol';
+        this.raidTimer = 5.0 + Math.random() * 4.5;
+        this.stunTimer = 0;
+        this.campAttackCooldown = 0.8;
+        this.burnFlash = 0;
+        this.inBeam = false;
+        this.banished = false;
+        this.respawnTimer = 0;
+      },
+
+      update(dt, player, level, braziers, time, isTitleMode) {
+        if (this.banished) {
+          this.respawnTimer -= dt;
+          if (this.respawnTimer <= 0) {
+            this.respawn();
+            return { oilDrain: 0, hitPlayer: false, hitCamp: null, banishedNow: false, respawned: true };
+          }
+          return { oilDrain: 0, hitPlayer: false, hitCamp: null, banishedNow: false, respawned: false };
+        }
+
         const occluders = level.occluders;
         const walls = level.walls;
+
+        if (this.campAttackCooldown > 0) this.campAttackCooldown = Math.max(0, this.campAttackCooldown - dt);
+        if (this.burnFlash > 0) this.burnFlash = Math.max(0, this.burnFlash - dt);
 
         if (this.stunTimer > 0) {
           this.stunTimer = Math.max(0, this.stunTimer - dt);
           this.state = 'stunned';
+          this.inBeam = false;
           this.vx *= Math.pow(0.05, dt);
           this.vy *= Math.pow(0.05, dt);
           this.x += this.vx * dt;
           this.y += this.vy * dt;
           C.resolveCircleWalls(this, walls);
-          return { oilDrain: 0, hitPlayer: false };
+          this.x = C.clamp(this.x, this.radius + 2, C.WORLD_W - this.radius - 2);
+          this.y = C.clamp(this.y, this.radius + 2, C.WORLD_H - this.radius - 2);
+          return { oilDrain: 0, hitPlayer: false, hitCamp: null, banishedNow: false, respawned: false };
         }
 
         const distToPlayer = C.dist(this.x, this.y, player.x, player.y);
         const oilRatio = player.oil / player.maxOil;
         const hasLOS = C.hasLineOfSight(this.x, this.y, player.x, player.y, occluders);
 
-        const inLanternBeam =
-          oilRatio > 0.03 &&
+        // Check if player's flashlight beam is directly hitting this target!
+        const inFlashlightBeam =
+          !isTitleMode &&
+          oilRatio > 0.02 &&
           C.isPointInCone(
             this.x,
             this.y,
@@ -83,90 +141,92 @@
             player.getLanternY(),
             player.aimAngle,
             player.lanternHalfCone + 0.08,
-            player.getLanternRange() * 0.96,
+            player.getLanternRange() * 1.0,
             occluders
           );
+        this.inBeam = inFlashlightBeam;
 
-        // Repel creatures away from BOTH lit braziers AND the roaring central campfire!
-        let repelX = 0;
-        let repelY = 0;
-        let insideSafeZone = false;
-
-        if (level.campfire) {
-          const cf = level.campfire;
-          const cd = C.dist(this.x, this.y, cf.x, cf.y);
-          const safeR = this.type === 'warden' ? 92 : cf.safeRadius;
-          if (cd < safeR && cd > 0.001) {
-            insideSafeZone = true;
-            const push = (safeR - cd) / safeR;
-            repelX += ((this.x - cf.x) / cd) * push * 1.4;
-            repelY += ((this.y - cf.y) / cd) * push * 1.4;
+        // Flashlight damages & repels targets to defend the camp!
+        if (inFlashlightBeam) {
+          const dps = this.type === 'warden' ? 0.92 : 1.08;
+          this.hp -= dps * dt;
+          this.burnFlash = 0.14;
+          if (this.hp <= 0) {
+            this.banished = true;
+            this.respawnTimer = this.type === 'warden' ? 14 : 9.5;
+            return {
+              oilDrain: 0,
+              hitPlayer: false,
+              hitCamp: null,
+              banishedNow: true,
+              respawned: false
+            };
           }
+        } else if (this.hp < this.maxHp) {
+          // Slow shadow regen when out of flashlight beam
+          this.hp = Math.min(this.maxHp, this.hp + dt * 0.08);
         }
 
+        // Lit trail braziers act as defensive outer wards (repel stalkers/wisps)
+        let repelX = 0;
+        let repelY = 0;
+        let nearLitBrazier = false;
         for (let i = 0; i < braziers.length; i++) {
           const b = braziers[i];
           if (!b.lit) continue;
           const bd = C.dist(this.x, this.y, b.x, b.y);
-          const safeR = this.type === 'warden' ? 68 : 108;
+          const safeR = this.type === 'warden' ? 62 : 98;
           if (bd < safeR && bd > 0.001) {
-            insideSafeZone = true;
+            nearLitBrazier = true;
             const push = (safeR - bd) / safeR;
             repelX += ((this.x - b.x) / bd) * push;
             repelY += ((this.y - b.y) / bd) * push;
           }
         }
 
+        // Decide state: Patrol -> Raid central campfire (or chase player when close!)
         let targetX = this.waypoints[this.wpIndex].x;
         let targetY = this.waypoints[this.wpIndex].y;
         let speed = this.spec.patrolSpeed * this.speedScale;
 
-        if (this.type === 'stalker') {
-          if (inLanternBeam) {
-            this.state = 'flee';
-            this.stateTimer = 0.9;
-          } else if (this.stateTimer > 0 && this.state === 'flee') {
-            this.stateTimer -= dt;
-          } else if (distToPlayer < this.spec.aggroRange && hasLOS && !insideSafeZone) {
-            this.state = 'chase';
-          } else {
-            this.state = 'patrol';
-          }
-
-          if (this.state === 'flee') {
-            const dx = this.x - player.x;
-            const dy = this.y - player.y;
-            const d = Math.hypot(dx, dy) || 1;
-            targetX = this.x + (dx / d) * 120;
-            targetY = this.y + (dy / d) * 120;
-            speed = this.spec.fleeSpeed * this.speedScale;
-          } else if (this.state === 'chase') {
-            targetX = player.x;
-            targetY = player.y;
-            speed = this.spec.chaseSpeed * this.speedScale * (oilRatio < 0.15 ? 1.18 : 1.0);
-          }
-        } else if (this.type === 'wisp') {
-          if (oilRatio > 0.05 && distToPlayer < this.spec.aggroRange && hasLOS && !insideSafeZone) {
-            this.state = 'chase';
-            const orbitAngle = Math.atan2(this.y - player.y, this.x - player.x) + dt * 2.2;
-            targetX = player.x + Math.cos(orbitAngle) * 28;
-            targetY = player.y + Math.sin(orbitAngle) * 28;
-            speed = this.spec.chaseSpeed * this.speedScale;
-          } else {
-            this.state = 'patrol';
-          }
-        } else if (this.type === 'warden') {
-          if (distToPlayer < this.spec.aggroRange && hasLOS && !insideSafeZone) {
-            this.state = 'chase';
-            targetX = player.x;
-            targetY = player.y;
-            speed = this.spec.chaseSpeed * this.speedScale * (inLanternBeam ? 0.62 : 1.0);
-          } else {
-            this.state = 'patrol';
-          }
+        if (!isTitleMode) {
+          if (this.raidTimer > 0) this.raidTimer -= dt;
         }
 
-        if (this.state === 'patrol') {
+        const shouldRaidCamp = !isTitleMode && level.campfire && level.campfire.hp > 0 && this.raidTimer <= 0;
+
+        if (inFlashlightBeam && this.type !== 'warden') {
+          // Light burns & drives Stalkers/Wisps away from the camp!
+          this.state = 'flee';
+          this.stateTimer = 0.55;
+          const dx = this.x - player.x;
+          const dy = this.y - player.y;
+          const d = Math.hypot(dx, dy) || 1;
+          targetX = this.x + (dx / d) * 140;
+          targetY = this.y + (dy / d) * 140;
+          speed = this.spec.fleeSpeed * this.speedScale;
+        } else if (this.stateTimer > 0 && this.state === 'flee') {
+          this.stateTimer -= dt;
+          const dx = this.x - player.x;
+          const dy = this.y - player.y;
+          const d = Math.hypot(dx, dy) || 1;
+          targetX = this.x + (dx / d) * 120;
+          targetY = this.y + (dy / d) * 120;
+          speed = this.spec.fleeSpeed * 0.85 * this.speedScale;
+        } else if (!isTitleMode && distToPlayer < 96 && hasLOS && !nearLitBrazier) {
+          // Close player draws aggro
+          this.state = 'chase';
+          targetX = player.x;
+          targetY = player.y;
+          speed = this.spec.chaseSpeed * this.speedScale * (inFlashlightBeam ? 0.55 : 1.0);
+        } else if (shouldRaidCamp) {
+          // Advance toward the central campfire!
+          this.state = 'raid';
+          targetX = level.campfire.x;
+          targetY = level.campfire.y;
+          speed = this.spec.raidSpeed * this.speedScale * (inFlashlightBeam ? 0.48 : 1.0);
+        } else {
+          this.state = 'patrol';
           if (C.dist(this.x, this.y, targetX, targetY) < 12) {
             this.wpIndex = (this.wpIndex + 1) % this.waypoints.length;
             targetX = this.waypoints[this.wpIndex].x;
@@ -174,6 +234,7 @@
           }
         }
 
+        // Steering vector
         let dx = targetX - this.x;
         let dy = targetY - this.y;
         const d = Math.hypot(dx, dy);
@@ -181,13 +242,13 @@
           dx /= d;
           dy /= d;
         }
-        if (insideSafeZone) {
-          dx += repelX * 2.5;
-          dy += repelY * 2.5;
+        if (nearLitBrazier && this.state !== 'flee') {
+          dx += repelX * 2.2;
+          dy += repelY * 2.2;
           const nd = Math.hypot(dx, dy) || 1;
           dx /= nd;
           dy /= nd;
-          speed = Math.max(speed, 102);
+          speed = Math.max(speed, 88);
         }
 
         this.vx = C.lerp(this.vx, dx * speed, C.clamp(dt * 8, 0, 1));
@@ -201,31 +262,54 @@
         this.x += this.vx * dt;
         this.y += this.vy * dt;
         C.resolveCircleWalls(this, walls);
+        this.x = C.clamp(this.x, this.radius + 2, C.WORLD_W - this.radius - 2);
+        this.y = C.clamp(this.y, this.radius + 2, C.WORLD_H - this.radius - 2);
 
         if (Math.hypot(this.vx, this.vy) > 6) {
           this.facing = C.lerpAngle(this.facing, Math.atan2(this.vy, this.vx), C.clamp(dt * 10, 0, 1));
         }
 
-        let oilDrain = 0;
-        let hitPlayer = false;
-        if (this.type === 'wisp') {
-          if (distToPlayer < 48 && oilRatio > 0.01) {
-            oilDrain = 11.5 * dt;
+        // Collision check: Target reaches Central Campfire!
+        let hitCamp = null;
+        if (!isTitleMode && level.campfire && this.campAttackCooldown <= 0) {
+          const distToCamp = C.dist(this.x, this.y, level.campfire.x, level.campfire.y);
+          // Campfire solid stone ring hitbox (~24px from center) + target radius
+          if (distToCamp <= level.campfire.radius + this.radius + 10) {
+            hitCamp = {
+              hpDamage: this.spec.campDamage,
+              fuelDrain: this.spec.fuelDrain
+            };
+            this.campAttackCooldown = 1.85;
+            // Bounce target briefly off the flames after striking the camp
+            const cdx = this.x - level.campfire.x;
+            const cdy = this.y - level.campfire.y;
+            const cd = Math.hypot(cdx, cdy) || 1;
+            this.vx = (cdx / cd) * 165;
+            this.vy = (cdy / cd) * 165;
           }
-        } else if (C.circlesOverlap(this.x, this.y, this.radius * 0.9, player.x, player.y, player.radius * 0.9)) {
-          hitPlayer = true;
         }
 
-        return { oilDrain, hitPlayer };
+        // Collision check: Target hits Watchman player (or Wisp drains flashlight oil)
+        let oilDrain = 0;
+        let hitPlayer = false;
+        if (!isTitleMode) {
+          if (this.type === 'wisp' && distToPlayer < 44 && oilRatio > 0.01) {
+            oilDrain = 10.5 * dt;
+          }
+          if (C.circlesOverlap(this.x, this.y, this.radius * 0.9, player.x, player.y, player.radius * 0.9)) {
+            hitPlayer = true;
+          }
+        }
+
+        return { oilDrain, hitPlayer, hitCamp, banishedNow: false, respawned: false };
       },
 
-      /**
-       * Crisp pixel-art forest creatures drawn in 480x280 native pixel space!
-       */
       drawBody(ctx, time) {
+        if (this.banished) return;
         const x = Math.floor(this.x * 0.5);
         const y = Math.floor(this.y * 0.5);
         const f = Math.floor(time * 7 + this.seed) % 2;
+        const burning = this.burnFlash > 0;
 
         ctx.save();
         if (this.stunTimer > 0) {
@@ -233,38 +317,30 @@
         }
 
         if (this.type === 'stalker') {
-          // Shadow wolf / prowler cloak silhouette
           px(ctx, x - 5, y + 3, 10, 3, 'rgba(4, 8, 18, 0.55)');
-          px(ctx, x - 5, y - 4, 10, 7, '#111629');
-          px(ctx, x - 4, y - 6, 8, 8, '#1a1f36');
-          // Pointed wolf-spirit ears
-          px(ctx, x - 4, y - 8, 2, 3, '#252942');
-          px(ctx, x + 2, y - 8, 2, 3, '#252942');
-          // Wispy tail pixels
+          px(ctx, x - 5, y - 4, 10, 7, burning ? '#fff0bd' : '#111629');
+          px(ctx, x - 4, y - 6, 8, 8, burning ? '#ffc966' : '#1a1f36');
+          px(ctx, x - 4, y - 8, 2, 3, burning ? '#ffe6a1' : '#252942');
+          px(ctx, x + 2, y - 8, 2, 3, burning ? '#ffe6a1' : '#252942');
           px(ctx, x - 6 + f, y + 1, 2, 3, '#101424');
           px(ctx, x + 4 - f, y + 1, 2, 3, '#101424');
         } else if (this.type === 'wisp') {
-          // Fluttering pixel forest moth
           const wingY = f === 0 ? -2 : 0;
-          px(ctx, x - 7, y + wingY, 5, 4, '#6b3fb5');
-          px(ctx, x - 6, y + wingY, 3, 2, '#b382ff');
-          px(ctx, x + 2, y + wingY, 5, 4, '#6b3fb5');
-          px(ctx, x + 3, y + wingY, 3, 2, '#b382ff');
-          px(ctx, x - 2, y - 2, 4, 5, '#2b1b47');
+          px(ctx, x - 7, y + wingY, 5, 4, burning ? '#ffe6a1' : '#6b3fb5');
+          px(ctx, x - 6, y + wingY, 3, 2, burning ? '#fff7d4' : '#b382ff');
+          px(ctx, x + 2, y + wingY, 5, 4, burning ? '#ffe6a1' : '#6b3fb5');
+          px(ctx, x + 3, y + wingY, 3, 2, burning ? '#fff7d4' : '#b382ff');
+          px(ctx, x - 2, y - 2, 4, 5, burning ? '#ffaa38' : '#2b1b47');
           px(ctx, x - 1, y - 1, 2, 2, '#dfc4ff');
         } else if (this.type === 'warden') {
-          // Towering antlered forest warden shade
           px(ctx, x - 7, y + 5, 14, 4, 'rgba(4, 8, 18, 0.6)');
-          // Antlers!
           px(ctx, x - 7, y - 12, 2, 4, '#6e5240');
           px(ctx, x - 5, y - 10, 2, 2, '#8a6952');
           px(ctx, x + 5, y - 12, 2, 4, '#6e5240');
           px(ctx, x + 3, y - 10, 2, 2, '#8a6952');
-          // Broad cloak & bark shoulder plates
-          px(ctx, x - 6, y - 6, 12, 11, '#1e1821');
-          px(ctx, x - 7, y - 4, 14, 6, '#382a2a');
-          px(ctx, x - 5, y - 8, 10, 4, '#292026');
-          // Moss accents on shoulders
+          px(ctx, x - 6, y - 6, 12, 11, burning ? '#ffdf9e' : '#1e1821');
+          px(ctx, x - 7, y - 4, 14, 6, burning ? '#ffa83d' : '#382a2a');
+          px(ctx, x - 5, y - 8, 10, 4, burning ? '#ffe6a6' : '#292026');
           px(ctx, x - 7, y - 5, 3, 2, '#2d5c50');
           px(ctx, x + 4, y - 5, 3, 2, '#2d5c50');
         }
@@ -272,30 +348,38 @@
         ctx.restore();
       },
 
-      /**
-       * Glowing pixel eyes rendered on top of darkness for clear nocturnal telegraphing.
-       */
       drawEyes(ctx, time) {
-        if (Math.sin(time * 2.1 + this.seed * 3) > 0.985) return;
-
+        if (this.banished) return;
         const x = Math.floor(this.x * 0.5);
         const y = Math.floor(this.y * 0.5);
         const lookX = Math.round(Math.cos(this.facing) * 1.4);
-        const eyeCol = this.stunTimer > 0 ? '#ffe89c' : this.spec.eyeColor;
+        const eyeCol = this.stunTimer > 0 ? '#ffe89c' : (this.state === 'raid' ? '#ff3b4d' : this.spec.eyeColor);
 
-        if (this.type === 'warden') {
-          px(ctx, x - 3 + lookX, y - 5, 2, 2, eyeCol);
-          px(ctx, x + 1 + lookX, y - 5, 2, 2, eyeCol);
-        } else if (this.type === 'wisp') {
-          px(ctx, x - 2, y - 1, 1, 1, eyeCol);
-          px(ctx, x + 1, y - 1, 1, 1, eyeCol);
-        } else {
-          px(ctx, x - 2 + lookX, y - 3, 1, 2, eyeCol);
-          px(ctx, x + 1 + lookX, y - 3, 1, 2, eyeCol);
+        if (Math.sin(time * 2.1 + this.seed * 3) <= 0.985) {
+          if (this.type === 'warden') {
+            px(ctx, x - 3 + lookX, y - 5, 2, 2, eyeCol);
+            px(ctx, x + 1 + lookX, y - 5, 2, 2, eyeCol);
+          } else if (this.type === 'wisp') {
+            px(ctx, x - 2, y - 1, 1, 1, eyeCol);
+            px(ctx, x + 1, y - 1, 1, 1, eyeCol);
+          } else {
+            px(ctx, x - 2 + lookX, y - 3, 1, 2, eyeCol);
+            px(ctx, x + 1 + lookX, y - 3, 1, 2, eyeCol);
+          }
+        }
+
+        // Tiny flashlight-burn HP bar above target while weakened!
+        if (this.hp < this.maxHp * 0.99) {
+          const bw = this.type === 'warden' ? 14 : 10;
+          const bx = x - Math.floor(bw * 0.5);
+          const by = y - (this.type === 'warden' ? 14 : 11);
+          const ratio = C.clamp(this.hp / this.maxHp, 0, 1);
+          px(ctx, bx - 1, by - 1, bw + 2, 3, 'rgba(6, 12, 24, 0.85)');
+          px(ctx, bx, by, bw, 1, '#262f42');
+          px(ctx, bx, by, Math.ceil(bw * ratio), 1, '#ffe082');
         }
 
         if (this.stunTimer > 0) {
-          // Tiny spinning stun spark pixels
           const sx = Math.round(Math.cos(time * 7) * 5);
           const sy = Math.round(Math.sin(time * 7) * 2) - 8;
           px(ctx, x + sx, y + sy, 2, 1, '#fff0ad');

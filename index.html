@@ -14,14 +14,26 @@
     <header class="hud-bar" id="hudBar" aria-label="Game status">
       <div class="hud-group hud-left">
         <div class="hud-badge night-badge" id="nightDisplay">NIGHT I</div>
-        <div class="hud-stat" title="Health">
+        <div class="hud-stat" title="Watchman Health">
           <span class="hud-label">VIT</span>
           <div class="health-pips" id="healthPips" aria-label="Health pips"></div>
         </div>
-        <div class="hud-stat oil-stat" title="Lantern Oil">
-          <span class="hud-label">OIL</span>
+        <div class="hud-stat oil-stat" title="Flashlight Oil">
+          <span class="hud-label">LIGHT</span>
           <div class="meter-track">
             <div class="meter-fill oil-fill" id="oilBar"></div>
+          </div>
+        </div>
+        <div class="hud-stat camp-stat" title="Central Camp Health">
+          <span class="hud-label">CAMP</span>
+          <div class="meter-track camp-track">
+            <div class="meter-fill camp-fill" id="campHpBar"></div>
+          </div>
+        </div>
+        <div class="hud-stat fuel-stat" title="Campfire Fuel (Press F near fire to stoke)">
+          <span class="hud-label">FUEL</span>
+          <div class="meter-track camp-track">
+            <div class="meter-fill fuel-fill" id="campFuelBar"></div>
           </div>
         </div>
       </div>

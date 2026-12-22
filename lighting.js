@@ -112,13 +112,13 @@
         ]);
       }
 
-      // ---- 1. Central Roaring Campfire (warm orange heart of the forest!) ----
+      // ---- 1. Central Roaring Campfire (warm orange heart scaled by fuel!) ----
       if (level.campfire) {
         const cf = level.campfire;
-        // Quantized retro flicker step (~10 FPS campfire dance)
-        const fStep = Math.floor(time * 10);
+        const fuelRatio = C.clamp(cf.fuel / cf.maxFuel, 0, 1);
+        const fStep = Math.floor(time * (fuelRatio > 0.3 ? 10 : 16));
         const cfFlick = Math.sin(fStep * 1.9) * 0.045 + Math.cos(fStep * 3.1) * 0.025;
-        const cfRad = 228 + cfFlick * 150;
+        const cfRad = Math.max(46, C.lerp(56, 232, Math.pow(fuelRatio, 0.68)) + cfFlick * 130);
         const cfFan = traceFan(cf.x, cf.y, 0, Math.PI * 2, cfRad, 52, occluders);
 
         lctx.save();
@@ -132,15 +132,20 @@
         ]);
         lctx.restore();
 
-        // Stepped warm orange-gold campfire bloom!
+        // Stepped warm orange-gold campfire bloom (briefly flares crimson when damaged!)
+        const isHit = cf.damageFlash > 0;
         tctx.save();
         tracePolygonPath(tctx, cf.x, cf.y, cfFan, false);
         tctx.clip();
-        drawSteppedGlow(tctx, cf.x, cf.y, cfRad, [
-          { r: 0.25, color: 'rgba(255, 224, 128, 0.28)' },
-          { r: 0.48, color: 'rgba(255, 148, 48, 0.22)' },
-          { r: 0.74, color: 'rgba(235, 96, 28, 0.14)' },
-          { r: 1.0, color: 'rgba(186, 68, 20, 0.07)' }
+        drawSteppedGlow(tctx, cf.x, cf.y, cfRad, isHit ? [
+          { r: 0.35, color: 'rgba(255, 110, 90, 0.36)' },
+          { r: 0.68, color: 'rgba(220, 48, 56, 0.22)' },
+          { r: 1.0, color: 'rgba(140, 28, 36, 0.10)' }
+        ] : [
+          { r: 0.25, color: `rgba(255, 224, 128, ${(0.28 * (0.4 + fuelRatio * 0.6)).toFixed(3)})` },
+          { r: 0.48, color: `rgba(255, 148, 48, ${(0.22 * (0.4 + fuelRatio * 0.6)).toFixed(3)})` },
+          { r: 0.74, color: `rgba(235, 96, 28, ${(0.14 * (0.4 + fuelRatio * 0.6)).toFixed(3)})` },
+          { r: 1.0, color: `rgba(186, 68, 20, ${(0.07 * (0.4 + fuelRatio * 0.6)).toFixed(3)})` }
         ]);
         tctx.restore();
       }

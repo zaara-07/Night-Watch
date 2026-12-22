@@ -115,6 +115,19 @@
             playTone(620, 940, 0.12, 'triangle', 0.13);
             playTone(880, 1180, 0.16, 'sine', 0.08, 0.04);
             break;
+          case 'campHit':
+            playNoise(0.28, 220, 0.25);
+            playTone(125, 48, 0.34, 'sawtooth', 0.14);
+            break;
+          case 'banish':
+            playNoise(0.22, 1600, 0.14);
+            playTone(440, 880, 0.2, 'triangle', 0.11);
+            playTone(660, 1046, 0.25, 'sine', 0.08, 0.06);
+            break;
+          case 'stoke':
+            playNoise(0.26, 780, 0.15);
+            playTone(260, 480, 0.22, 'triangle', 0.1);
+            break;
           case 'damage':
             playNoise(0.22, 300, 0.22);
             playTone(150, 58, 0.28, 'sawtooth', 0.12);
@@ -141,6 +154,8 @@
       nightDisplay: document.getElementById('nightDisplay'),
       healthPips: document.getElementById('healthPips'),
       oilBar: document.getElementById('oilBar'),
+      campHpBar: document.getElementById('campHpBar'),
+      campFuelBar: document.getElementById('campFuelBar'),
       brazierCount: document.getElementById('brazierCount'),
       keyCount: document.getElementById('keyCount'),
       clockDisplay: document.getElementById('clockDisplay'),
@@ -295,6 +310,17 @@
       els.oilBar.style.width = `${oilPct}%`;
       els.oilBar.classList.toggle('low', oilPct <= 25);
 
+      if (els.campHpBar && snapshot.campMaxHp > 0) {
+        const chpPct = Math.max(0, Math.min(100, Math.round((snapshot.campHp / snapshot.campMaxHp) * 100)));
+        els.campHpBar.style.width = `${chpPct}%`;
+        els.campHpBar.classList.toggle('low', chpPct <= 30);
+      }
+      if (els.campFuelBar && snapshot.campMaxFuel > 0) {
+        const cfPct = Math.max(0, Math.min(100, Math.round((snapshot.campFuel / snapshot.campMaxFuel) * 100)));
+        els.campFuelBar.style.width = `${cfPct}%`;
+        els.campFuelBar.classList.toggle('low', cfPct <= 28);
+      }
+
       els.brazierCount.textContent = `${snapshot.litBraziers} / ${snapshot.totalBraziers}`;
       els.keyCount.textContent = `${snapshot.keysCollected} / ${snapshot.totalKeys}`;
       els.clockDisplay.textContent = formatClock(snapshot.dawnProgress);
@@ -333,8 +359,8 @@
       els.gameOverReason.textContent = reason;
       renderSummary(els.gameOverSummary, [
         { label: 'Reached', value: `Night ${stats.roman}` },
-        { label: 'Braziers Lit', value: `${stats.litBraziers} / ${stats.totalBraziers}` },
-        { label: 'Best Score', value: String(stats.bestScore) },
+        { label: 'Camp HP', value: `${Math.round(stats.campHp)}%` },
+        { label: 'Fire Fuel', value: `${Math.round(stats.campFuel)}%` },
         { label: 'Score', value: String(stats.score) }
       ]);
       setMode('gameOver');

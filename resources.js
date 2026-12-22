@@ -147,11 +147,17 @@
     if (!campfire) return;
     const x = Math.floor(campfire.x * 0.5);
     const y = Math.floor(campfire.y * 0.5);
-    const frame = Math.floor(time * 9) % 4;
+    const fuelRatio = C.clamp(campfire.fuel / campfire.maxFuel, 0, 1);
+    const hpRatio = C.clamp(campfire.hp / campfire.maxHp, 0, 1);
+    const frame = Math.floor(time * (fuelRatio > 0.3 ? 9 : 13)) % 4;
 
-    // Ground fire glow pool directly on dirt ring
-    px(ctx, x - 13, y - 9, 26, 18, '#542d1a');
-    px(ctx, x - 10, y - 7, 20, 14, '#7d3f1d');
+    // Ground fire glow pool directly on dirt ring (scales with fuel!)
+    if (fuelRatio > 0.02) {
+      px(ctx, x - 13, y - 9, 26, 18, campfire.damageFlash > 0 ? '#78222a' : '#542d1a');
+      px(ctx, x - 10, y - 7, 20, 14, campfire.damageFlash > 0 ? '#a83232' : '#7d3f1d');
+    } else {
+      px(ctx, x - 11, y - 7, 22, 14, '#241f29');
+    }
 
     // Ring of mossy rounded stones
     const stones = [
@@ -161,8 +167,8 @@
     for (let i = 0; i < stones.length; i++) {
       const sx = x + stones[i][0];
       const sy = y + stones[i][1];
-      px(ctx, sx, sy, 4, 3, '#2d394d');
-      px(ctx, sx, sy, 3, 2, '#5a6b82');
+      px(ctx, sx, sy, 4, 3, campfire.damageFlash > 0 ? '#6e2830' : '#2d394d');
+      px(ctx, sx, sy, 3, 2, campfire.stokeFlash > 0 ? '#ffd078' : '#5a6b82');
       px(ctx, sx, sy, 2, 1, '#8498b3');
     }
 
@@ -172,32 +178,56 @@
     px(ctx, x - 5, y - 3, 10, 6, '#3d2216');
     px(ctx, x - 4, y + 1, 9, 2, '#754325');
 
-    // Glowing coal bed
-    px(ctx, x - 4, y - 1, 8, 4, '#b83718');
-    px(ctx, x - 3, y, 6, 2, '#ff6d1f');
+    if (fuelRatio > 0.01 && hpRatio > 0) {
+      // Glowing coal bed
+      px(ctx, x - 4, y - 1, 8, 4, fuelRatio > 0.25 ? '#b83718' : '#732418');
+      px(ctx, x - 3, y, 6, 2, fuelRatio > 0.25 ? '#ff6d1f' : '#c9491c');
 
-    // Animated chunky 3-layer pixel flame!
-    const hShift = frame === 1 ? -1 : (frame === 3 ? 1 : 0);
-    const tipH = frame % 2 === 0 ? 11 : 13;
+      // Animated chunky 3-layer pixel flame (shrinks gently when fuel drops low!)
+      const scale = Math.max(0.45, Math.min(1.1, 0.35 + fuelRatio * 0.72));
+      const hShift = frame === 1 ? -1 : (frame === 3 ? 1 : 0);
+      const tipH = Math.round((frame % 2 === 0 ? 11 : 13) * scale);
 
-    // Outer deep orange-red flame
-    px(ctx, x - 5, y - 4, 10, 5, '#e8531a');
-    px(ctx, x - 4, y - 7, 8, 4, '#ff771c');
-    px(ctx, x - 2 + hShift, y - tipH, 4, 5, '#ff6a1c');
-    px(ctx, x - 1 + hShift, y - tipH - 2, 2, 2, '#ff8e2b');
+      // Outer deep orange-red flame
+      px(ctx, x - 5, y - 4, 10, 5, '#e8531a');
+      px(ctx, x - 4, y - Math.max(4, Math.round(7 * scale)), 8, 4, '#ff771c');
+      px(ctx, x - 2 + hShift, y - tipH, 4, Math.max(3, Math.round(5 * scale)), '#ff6a1c');
+      if (fuelRatio > 0.35) {
+        px(ctx, x - 1 + hShift, y - tipH - 2, 2, 2, '#ff8e2b');
+      }
 
-    // Mid bright amber flame
-    px(ctx, x - 3, y - 4, 6, 4, '#ffa82e');
-    px(ctx, x - 2, y - 7, 4, 4, '#ffc43d');
-    px(ctx, x - 1 + hShift, y - tipH + 2, 2, 3, '#ffd55a');
+      // Mid bright amber flame
+      px(ctx, x - 3, y - 4, 6, 4, '#ffa82e');
+      px(ctx, x - 2, y - Math.max(4, Math.round(7 * scale)), 4, 4, '#ffc43d');
+      px(ctx, x - 1 + hShift, y - Math.max(4, tipH - 2), 2, 3, '#ffd55a');
 
-    // White-gold hot core
-    px(ctx, x - 2, y - 3, 4, 3, '#fff0ad');
-    px(ctx, x - 1, y - 5, 2, 3, '#fff9d6');
+      // White-gold hot core
+      px(ctx, x - 2, y - 3, 4, 3, '#fff0ad');
+      px(ctx, x - 1, y - 5, 2, 3, '#fff9d6');
 
-    // Tiny dancing pixel spark above fire
-    const sparkY = y - 13 - ((frame * 2) % 6);
-    px(ctx, x + (frame % 2 === 0 ? -3 : 3), sparkY, 1, 1, '#ffe58f');
+      // Tiny dancing pixel spark above fire
+      const sparkY = y - tipH - 2 - ((frame * 2) % 5);
+      px(ctx, x + (frame % 2 === 0 ? -3 : 3), sparkY, 1, 1, '#ffe58f');
+    } else {
+      // Cold ash bed when extinguished
+      px(ctx, x - 3, y - 1, 6, 3, '#454b57');
+      px(ctx, x - 2, y, 4, 1, '#6a7280');
+    }
+
+    // Compact diegetic Camp HP (top) & Fuel (bottom) pixel bars above the campfire
+    const barW = 24;
+    const bx = x - Math.floor(barW * 0.5);
+    const by = y - 18;
+    // Camp HP bar
+    px(ctx, bx - 1, by - 1, barW + 2, 4, 'rgba(5, 11, 22, 0.85)');
+    px(ctx, bx, by, barW, 2, '#1d2636');
+    const hpW = Math.round(barW * hpRatio);
+    px(ctx, bx, by, hpW, 2, hpRatio > 0.55 ? '#59d48c' : (hpRatio > 0.25 ? '#ffb942' : '#eb4f5c'));
+    // Campfire Fuel bar
+    px(ctx, bx - 1, by + 3, barW + 2, 3, 'rgba(5, 11, 22, 0.85)');
+    px(ctx, bx, by + 3, barW, 2, '#1d2636');
+    const fuelW = Math.round(barW * fuelRatio);
+    px(ctx, bx, by + 3, fuelW, 2, fuelRatio > 0.3 ? '#ff9d3b' : '#e04f5f');
   }
 
   /**

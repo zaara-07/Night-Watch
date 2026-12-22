@@ -49,6 +49,7 @@
     let floatingTexts = [];
     let fireflies = [];
 
+    let lastCampAlertTime = -10;
     let score = 0;
     let nightStartScore = 0;
     let bestScore = loadBestScore();
@@ -185,6 +186,7 @@
       smoke = [];
       floatingTexts = [];
       elapsedNight = 0;
+      lastCampAlertTime = -10;
       if (!keepScore) score = 0;
       spawnAmbientFX();
       syncHUD();
@@ -291,6 +293,10 @@
         maxHp: player.maxHp,
         oil: player.oil,
         maxOil: player.maxOil,
+        campHp: level.campfire ? level.campfire.hp : 100,
+        campMaxHp: level.campfire ? level.campfire.maxHp : 100,
+        campFuel: level.campfire ? level.campfire.fuel : 100,
+        campMaxFuel: level.campfire ? level.campfire.maxFuel : 100,
         flares: player.flares,
         maxFlares: player.maxFlares,
         litBraziers: counts.litBraziers,
@@ -346,8 +352,8 @@
       ui.sound.play('gameOver');
       ui.showGameOver(reason, {
         roman: level.roman,
-        litBraziers: counts.litBraziers,
-        totalBraziers: counts.totalBraziers,
+        campHp: level.campfire ? level.campfire.hp : 0,
+        campFuel: level.campfire ? level.campfire.fuel : 0,
         score,
         bestScore
       });
@@ -373,10 +379,11 @@
         if (m.x > PIX_W + 10) m.x = -m.w - 10;
       }
 
-      // Roaring central campfire embers & rising smoke puffs!
-      if (level.campfire) {
+      // Roaring central campfire embers & rising smoke puffs (scaled by fuel!)
+      if (level.campfire && level.campfire.fuel > 0.5 && level.campfire.hp > 0) {
         const cf = level.campfire;
-        if (Math.random() < dt * 16) {
+        const fuelRatio = C.clamp(cf.fuel / cf.maxFuel, 0, 1);
+        if (Math.random() < dt * (5 + 12 * fuelRatio)) {
           particles.push({
             x: cf.x + (Math.random() - 0.5) * 18,
             y: cf.y - 6,
@@ -388,7 +395,7 @@
             life: 0.65 + Math.random() * 0.7
           });
         }
-        if (Math.random() < dt * 5.2) {
+        if (Math.random() < dt * (2.5 + 3.2 * fuelRatio)) {
           smoke.push({
             x: cf.x * 0.5 + (Math.random() - 0.5) * 5,
             y: cf.y * 0.5 - 9,
@@ -451,12 +458,51 @@
       }
     }
 
+    function stokeCampfire() {
+      if (mode !== 'playing' || !level || !level.campfire || !player) return;
+      const cf = level.campfire;
+      if (C.dist(player.x, player.y, cf.x, cf.y) > 74) {
+        addFloatingText(player.x, player.y - 18, 'MOVE NEAR FIRE', '#ffd58a');
+        return;
+      }
+      if (player.oil < 15) {
+        addFloatingText(player.x, player.y - 18, 'NEED OIL', '#ff9b7a');
+        return;
+      }
+      if (cf.fuel >= cf.maxFuel - 1 && cf.hp >= cf.maxHp - 1) return;
+
+      player.oil = Math.max(0, player.oil - 15);
+      cf.fuel = Math.min(cf.maxFuel, cf.fuel + 26);
+      cf.hp = Math.min(cf.maxHp, cf.hp + 8);
+      cf.stokeFlash = 0.4;
+      addParticles(cf.x, cf.y, 18, '#ffd478', 35, 130, 0.3, 0.75);
+      addFloatingText(cf.x, cf.y - 24, '+FUEL STOKED', '#ffe294');
+      ui.sound.play('stoke');
+      syncHUD();
+    }
+
     function updatePlaying(dt) {
       elapsedNight += dt;
 
+      // Central campfire fuel burn & flash timers
+      if (level.campfire) {
+        const cf = level.campfire;
+        if (cf.damageFlash > 0) cf.damageFlash = Math.max(0, cf.damageFlash - dt);
+        if (cf.stokeFlash > 0) cf.stokeFlash = Math.max(0, cf.stokeFlash - dt);
+        cf.fuel = Math.max(0, cf.fuel - cf.burnRate * dt);
+        if (cf.fuel <= 0) {
+          handleGameOver('The central campfire ran out of fuel.');
+          return;
+        }
+        if (cf.fuel <= 25 && totalTime - lastCampAlertTime > 6) {
+          lastCampAlertTime = totalTime;
+          ui.showToast('CAMPFIRE FUEL LOW — PRESS F NEAR FIRE', 2400);
+        }
+      }
+
       // Central campfire & lit braziers both act as warm sanctuaries!
       let inWarmSanctuary = false;
-      if (level.campfire && C.dist(player.x, player.y, level.campfire.x, level.campfire.y) < 118) {
+      if (level.campfire && level.campfire.fuel > 10 && C.dist(player.x, player.y, level.campfire.x, level.campfire.y) < 118) {
         inWarmSanctuary = true;
       }
       for (let i = 0; i < level.braziers.length; i++) {
@@ -497,6 +543,11 @@
             b.lit = true;
             score += 150;
             player.oil = Math.min(player.maxOil, player.oil + 12);
+            if (level.campfire) {
+              level.campfire.fuel = Math.min(level.campfire.maxFuel, level.campfire.fuel + 15);
+              level.campfire.hp = Math.min(level.campfire.maxHp, level.campfire.hp + 10);
+              level.campfire.stokeFlash = 0.35;
+            }
             addParticles(b.x, b.y, 26, '#ffd478', 40, 155, 0.35, 0.9);
             addFloatingText(b.x, b.y - 22, '+150 LIT!', '#ffe294');
             shake(4.5, 0.18);
@@ -515,11 +566,15 @@
         if (C.circlesOverlap(player.x, player.y, player.radius, res.x, res.y, res.radius + 4)) {
           res.collected = true;
           if (res.type === 'oil') {
-            player.oil = Math.min(player.maxOil, player.oil + 42);
+            player.oil = Math.min(player.maxOil, player.oil + 40);
+            if (level.campfire) {
+              level.campfire.fuel = Math.min(level.campfire.maxFuel, level.campfire.fuel + 18);
+              level.campfire.stokeFlash = 0.25;
+            }
             score += 50;
             ui.sound.play('oil');
             addParticles(res.x, res.y, 12, '#ffca6b', 25, 85, 0.25, 0.55);
-            addFloatingText(res.x, res.y - 14, '+OIL', '#ffe294');
+            addFloatingText(res.x, res.y - 14, '+LIGHT / +FUEL', '#ffe294');
           } else if (res.type === 'key') {
             score += 200;
             ui.sound.play('key');
@@ -577,9 +632,56 @@
         if (f.age >= f.duration) flares.splice(i, 1);
       }
 
+      // Target update: flashlight burn, camp raids, player hits & banishment
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
-        const result = e.update(dt, player, level, level.braziers, totalTime);
+        const result = e.update(dt, player, level, level.braziers, totalTime, false);
+
+        if (result.banishedNow) {
+          score += e.spec.scoreValue;
+          addParticles(e.x, e.y, 22, '#ffe59c', 45, 165, 0.25, 0.72);
+          addFloatingText(e.x, e.y - 16, `+${e.spec.scoreValue} BANISHED`, '#ffe89c');
+          ui.sound.play('banish');
+          shake(3.5, 0.14);
+          continue;
+        }
+
+        if (e.inBeam && !e.banished && Math.random() < dt * 16) {
+          particles.push({
+            x: e.x + (Math.random() - 0.5) * 14,
+            y: e.y + (Math.random() - 0.5) * 14,
+            vx: (Math.random() - 0.5) * 40,
+            vy: -16 - Math.random() * 24,
+            color: '#ffe59c',
+            size: 1,
+            age: 0,
+            life: 0.35
+          });
+        }
+
+        if (result.hitCamp && level.campfire) {
+          const cf = level.campfire;
+          cf.hp = Math.max(0, cf.hp - result.hitCamp.hpDamage);
+          cf.fuel = Math.max(0, cf.fuel - result.hitCamp.fuelDrain);
+          cf.damageFlash = 0.38;
+          addParticles(cf.x, cf.y, 20, '#ff6b57', 40, 145, 0.25, 0.7);
+          addFloatingText(cf.x, cf.y - 24, `-${result.hitCamp.hpDamage} CAMP`, '#ff8a80');
+          shake(7.5, 0.28);
+          ui.sound.play('campHit');
+          if (totalTime - lastCampAlertTime > 4.2) {
+            lastCampAlertTime = totalTime;
+            ui.showToast('CAMP UNDER ATTACK!', 2000);
+          }
+          if (cf.hp <= 0) {
+            handleGameOver('The campfire was extinguished by forest shadows.');
+            return;
+          }
+          if (cf.fuel <= 0) {
+            handleGameOver('The central campfire ran out of fuel.');
+            return;
+          }
+        }
+
         if (result.oilDrain > 0) {
           player.oil = Math.max(0, player.oil - result.oilDrain);
         }
@@ -639,6 +741,32 @@
         }
       }
 
+      // Pairwise solid target-vs-target separation so raiders don't stack together
+      for (let i = 0; i < enemies.length; i++) {
+        const a = enemies[i];
+        if (a.banished) continue;
+        for (let j = i + 1; j < enemies.length; j++) {
+          const b = enemies[j];
+          if (b.banished) continue;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const minD = a.radius + b.radius + 1;
+          const dSq = dx * dx + dy * dy;
+          if (dSq > 0.0001 && dSq < minD * minD) {
+            const d = Math.sqrt(dSq);
+            const push = (minD - d) * 0.5;
+            const nx = dx / d;
+            const ny = dy / d;
+            a.x -= nx * push;
+            a.y -= ny * push;
+            b.x += nx * push;
+            b.y += ny * push;
+            C.resolveCircleWalls(a, level.walls);
+            C.resolveCircleWalls(b, level.walls);
+          }
+        }
+      }
+
       if (player.oil <= 0.01 && Math.floor(totalTime * 1.5) !== Math.floor((totalTime - dt) * 1.5)) {
         addFloatingText(player.x, player.y - 20, 'RETURN TO CAMPFIRE!', '#ff9b54');
       }
@@ -665,7 +793,7 @@
           getLanternX: () => -999,
           getLanternY: () => -999,
           getLanternRange: () => 0
-        }, level, level.braziers, totalTime);
+        }, level, level.braziers, totalTime, true);
       }
       player.aimAngle = -Math.PI * 0.5 + Math.sin(totalTime * 0.75) * 0.5;
       updateAmbient(dt);
@@ -841,6 +969,8 @@
           else if (mode === 'gameOver') startNight(currentNight, true);
         } else if (code === 'KeyP' || code === 'Escape') {
           togglePause();
+        } else if (code === 'KeyF' && mode === 'playing') {
+          stokeCampfire();
         } else if (code === 'KeyM') {
           ui.setMuteIcon(ui.sound.toggleMute());
         } else if (code === 'Enter' && mode === 'title') {
@@ -907,6 +1037,19 @@
         defending: player.defending
       } : null,
       gateOpen: level ? level.gate.open : false,
+      campfire: level && level.campfire ? {
+        hp: Math.round(level.campfire.hp),
+        maxHp: level.campfire.maxHp,
+        fuel: Math.round(level.campfire.fuel),
+        maxFuel: level.campfire.maxFuel
+      } : null,
+      enemies: enemies.map((e) => ({
+        type: e.type,
+        x: Math.round(e.x),
+        y: Math.round(e.y),
+        hp: Number(e.hp.toFixed(2)),
+        state: e.banished ? 'banished' : e.state
+      })),
       counts: level ? NW.Resources.getCounts(level.braziers, level.resources) : null
     });
 

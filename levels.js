@@ -574,7 +574,14 @@
       x: def.campfire.col * TS + TS * 0.5,
       y: def.campfire.row * TS + TS * 0.5,
       radius: 17,
-      safeRadius: 122
+      safeRadius: 122,
+      maxHp: 100,
+      hp: 100,
+      maxFuel: 100,
+      fuel: 100,
+      burnRate: 1.05 + cycle * 0.12, // gentle drain; keep stoking with oil/wood or F key!
+      damageFlash: 0,
+      stokeFlash: 0
     };
     // Campfire stone ring keeps entities from walking straight into the flames.
     walls.push({
