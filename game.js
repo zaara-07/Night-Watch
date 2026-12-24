@@ -270,32 +270,46 @@
       shakeTime = Math.max(shakeTime, duration);
     }
 
-    // ---- Responsive HiDPI-Sharp Canvas Sizing ----
+    // ---- Permanent Crisp HiDPI + Integer Pixel Canvas Sizing ----
     function resizeCanvas() {
       const rect = stage.getBoundingClientRect();
-      const pad = window.innerWidth <= 780 ? 10 : 18;
+      // Account for 2px canvas border on each side (content-box) plus breathing margin
+      const borderPx = 4;
+      const pad = (window.innerWidth <= 780 ? 10 : 20) + borderPx;
       const availW = Math.max(240, rect.width - pad);
       const availH = Math.max(180, rect.height - pad);
       const aspect = C.WORLD_W / C.WORLD_H;
 
-      let cssW = availW;
-      let cssH = cssW / aspect;
-      if (cssH > availH) {
-        cssH = availH;
-        cssW = cssH * aspect;
+      // Prefer exact integer multiples of the 480x280 pixel-art buffer for square pixels
+      const maxIntScale = Math.floor(Math.min(availW / PIX_W, availH / PIX_H));
+      let snapW;
+      let snapH;
+      if (maxIntScale >= 2 && (maxIntScale * PIX_W >= availW * 0.72 || maxIntScale * PIX_H >= availH * 0.72)) {
+        snapW = maxIntScale * PIX_W;
+        snapH = maxIntScale * PIX_H;
+      } else {
+        let cssW = availW;
+        let cssH = cssW / aspect;
+        if (cssH > availH) {
+          cssH = availH;
+          cssW = cssH * aspect;
+        }
+        snapW = Math.max(240, Math.floor(cssW / 2) * 2);
+        snapH = Math.max(140, Math.floor(cssH / 2) * 2);
       }
 
-      // Snap CSS display dimensions to clean even integers to minimize pixel shimmer
-      const snapW = Math.max(240, Math.floor(cssW / 2) * 2);
-      const snapH = Math.max(140, Math.floor(cssH / 2) * 2);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const backingW = Math.round(snapW * dpr);
+      const backingH = Math.round(snapH * dpr);
 
       canvas.style.width = `${snapW}px`;
       canvas.style.height = `${snapH}px`;
-      // HiDPI backing keeps floating text, prompts, and target arrows razor-sharp on Retina/125%+ screens!
-      canvas.width = Math.round(C.WORLD_W * dpr);
-      canvas.height = Math.round(C.WORLD_H * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Exact 1:1 physical pixel backing eliminates ALL browser bitmap rescaling blur on text & sprites!
+      if (canvas.width !== backingW || canvas.height !== backingH) {
+        canvas.width = backingW;
+        canvas.height = backingH;
+      }
+      ctx.setTransform(backingW / C.WORLD_W, 0, 0, backingH / C.WORLD_H, 0, 0);
       ctx.imageSmoothingEnabled = false;
     }
 
@@ -1981,7 +1995,7 @@
       }
       pctx.restore();
 
-      // Blit 480x280 pixel buffer onto 960x560 canvas with exact 2x nearest-neighbor scaling!
+      // Blit 480x280 pixel buffer onto native physical-pixel canvas with crisp nearest-neighbor scaling!
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, C.WORLD_W, C.WORLD_H);
@@ -2060,20 +2074,20 @@
 
       // Crisp readable interaction prompt ([E] WOOD / FUEL / REPAIR or campfire use!)
       if (mode === 'playing' && settings.showHints) {
-        ctx.font = '800 12px "Segoe UI", system-ui, sans-serif';
+        ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const drawPrompt = (px, py, label, accent) => {
-          const w = Math.max(70, Math.ceil(ctx.measureText(label).width) + 18);
+          const w = Math.max(72, Math.ceil(ctx.measureText(label).width) + 18);
           const x0 = Math.round(px - w * 0.5);
           const y0 = Math.round(py - 11);
-          ctx.fillStyle = 'rgba(7, 14, 28, 0.94)';
+          ctx.fillStyle = 'rgba(7, 14, 28, 0.96)';
           ctx.fillRect(x0, y0, w, 20);
           ctx.strokeStyle = accent;
-          ctx.lineWidth = 1.6;
-          ctx.strokeRect(x0, y0, w, 20);
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, 19);
           ctx.fillStyle = '#ffffff';
-          ctx.fillText(label, px, y0 + 10.5);
+          ctx.fillText(label, Math.round(px), y0 + 10.5);
         };
 
         if (nearbyResource) {
