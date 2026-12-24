@@ -94,18 +94,18 @@
       const oilRatio = C.clamp(player.oil / player.maxOil, 0, 1);
       const flicker = getLanternFlicker(player, time);
 
-      // Rich dark-blue night ambient darkness (gradually lifts toward warm rose-gold sunrise at dawn!)
+      // Bright luminous moonlit-blue night forest (higher clarity & contrast without altering gameplay!)
       const fogBoost = level.thickFog ? 0.08 : 0;
       const visScale = level.visibilityScale || 1.0;
       const sunriseAmt = state.sunriseGlow || 0; // 0 in deep night -> 1 at 6:00 AM sunrise!
       const darknessAlpha = C.clamp(
-        0.84 + fogBoost - dawnProgress * 0.16 - sunriseAmt * 0.42 - (state.mode === 'title' ? 0.12 : 0),
-        0.28,
-        0.92
+        0.60 + fogBoost - dawnProgress * 0.14 - sunriseAmt * 0.36 - (state.mode === 'title' ? 0.12 : 0),
+        0.22,
+        0.72
       );
-      const rCol = Math.round(C.lerp(C.lerp(7, 20, dawnProgress), 148, sunriseAmt));
-      const gCol = Math.round(C.lerp(C.lerp(16, 32, dawnProgress), 84, sunriseAmt));
-      const bCol = Math.round(C.lerp(C.lerp(38, 62, dawnProgress), 68, sunriseAmt));
+      const rCol = Math.round(C.lerp(C.lerp(13, 28, dawnProgress), 162, sunriseAmt));
+      const gCol = Math.round(C.lerp(C.lerp(28, 46, dawnProgress), 96, sunriseAmt));
+      const bCol = Math.round(C.lerp(C.lerp(58, 86, dawnProgress), 78, sunriseAmt));
 
       lctx.save();
       lctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -169,10 +169,10 @@
           { r: 0.68, color: 'rgba(220, 48, 56, 0.22)' },
           { r: 1.0, color: 'rgba(140, 28, 36, 0.10)' }
         ] : [
-          { r: 0.25, color: `rgba(255, 224, 128, ${(0.28 * (0.4 + fuelRatio * 0.6)).toFixed(3)})` },
-          { r: 0.48, color: `rgba(255, 148, 48, ${(0.22 * (0.4 + fuelRatio * 0.6)).toFixed(3)})` },
-          { r: 0.74, color: `rgba(235, 96, 28, ${(0.14 * (0.4 + fuelRatio * 0.6)).toFixed(3)})` },
-          { r: 1.0, color: `rgba(186, 68, 20, ${(0.07 * (0.4 + fuelRatio * 0.6)).toFixed(3)})` }
+          { r: 0.28, color: `rgba(255, 232, 146, ${(0.34 * (0.45 + fuelRatio * 0.55)).toFixed(3)})` },
+          { r: 0.52, color: `rgba(255, 162, 56, ${(0.26 * (0.45 + fuelRatio * 0.55)).toFixed(3)})` },
+          { r: 0.78, color: `rgba(240, 108, 32, ${(0.17 * (0.45 + fuelRatio * 0.55)).toFixed(3)})` },
+          { r: 1.0, color: `rgba(196, 78, 24, ${(0.09 * (0.45 + fuelRatio * 0.55)).toFixed(3)})` }
         ]);
         tctx.restore();
       }
@@ -319,16 +319,16 @@
           tracePolygonPath(tctx, lx, ly, coneFan, true);
           tctx.clip();
           drawSteppedGlow(tctx, lx, ly, coneRange, locked ? [
-            { r: 0.38, color: 'rgba(255, 245, 185, 0.34)' },
-            { r: 0.72, color: 'rgba(255, 206, 92, 0.24)' },
-            { r: 1.0, color: 'rgba(255, 152, 48, 0.12)' }
+            { r: 0.38, color: 'rgba(255, 248, 198, 0.42)' },
+            { r: 0.72, color: 'rgba(255, 214, 102, 0.30)' },
+            { r: 1.0, color: 'rgba(255, 162, 56, 0.14)' }
           ] : [
-            { r: 0.38, color: 'rgba(255, 238, 168, 0.26)' },
-            { r: 0.72, color: 'rgba(255, 178, 72, 0.16)' },
-            { r: 1.0, color: 'rgba(225, 118, 32, 0.08)' }
+            { r: 0.38, color: 'rgba(255, 242, 182, 0.34)' },
+            { r: 0.72, color: 'rgba(255, 188, 86, 0.22)' },
+            { r: 1.0, color: 'rgba(232, 126, 38, 0.10)' }
           ]);
           // Crisp visible cone boundary rays so the flashlight shape reads unmistakably even over campfire light
-          tctx.strokeStyle = locked ? 'rgba(255, 246, 175, 0.52)' : 'rgba(255, 224, 140, 0.28)';
+          tctx.strokeStyle = locked ? 'rgba(255, 248, 190, 0.68)' : 'rgba(255, 232, 152, 0.42)';
           tctx.lineWidth = 2;
           tracePolygonPath(tctx, lx, ly, coneFan, true);
           tctx.stroke();

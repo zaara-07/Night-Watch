@@ -4,13 +4,13 @@
    ============================================================ */
 
 :root {
-  --bg-deep: #070d1b;
-  --bg-slate: #0e192d;
-  --bg-panel: rgba(10, 19, 36, 0.92);
-  --border-brass: rgba(240, 156, 68, 0.44);
-  --border-subtle: rgba(114, 152, 204, 0.22);
-  --text-main: #f6eedb;
-  --text-muted: #93abc7;
+  --bg-deep: #0b162c;
+  --bg-slate: #132542;
+  --bg-panel: rgba(12, 24, 46, 0.94);
+  --border-brass: rgba(248, 178, 86, 0.56);
+  --border-subtle: rgba(148, 184, 232, 0.30);
+  --text-main: #fff8ea;
+  --text-muted: #c2d6ee;
   --amber: #ff9a3c;
   --amber-hot: #ffe294;
   --amber-deep: #d65a1e;
@@ -31,9 +31,12 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 48%, #10213d 0%, #091326 62%, #050a16 100%);
+  background: radial-gradient(circle at 50% 46%, #183259 0%, #0d1d38 64%, #081224 100%);
   color: var(--text-main);
   font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
@@ -50,15 +53,15 @@ html, body {
 
 /* ---------- Top HUD Bar ---------- */
 .hud-bar {
-  flex: 0 0 54px;
+  flex: 0 0 58px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   padding: 0 14px;
-  background: linear-gradient(180deg, rgba(11, 20, 36, 0.98) 0%, rgba(7, 13, 25, 0.95) 100%);
+  background: linear-gradient(180deg, rgba(14, 26, 48, 0.98) 0%, rgba(10, 19, 36, 0.96) 100%);
   border-bottom: 1px solid var(--border-brass);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.48);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.42);
   z-index: 20;
 }
 
@@ -72,17 +75,18 @@ html, body {
 .hud-meter-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
+  gap: 7px;
+  padding: 4px 10px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(148, 168, 204, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(158, 188, 228, 0.24);
 }
 
 .svg-ico {
-  width: 15px;
-  height: 15px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
+  shape-rendering: crispEdges;
 }
 
 .meter-stack {
@@ -145,15 +149,17 @@ html, body {
 .hud-pct.low { color: #ff7e82; }
 
 .inv-svg {
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
+  shape-rendering: crispEdges;
 }
 
 .inv-svg-sm {
-  width: 13px;
-  height: 13px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
+  shape-rendering: crispEdges;
 }
 
 .inv-dot {
@@ -195,17 +201,25 @@ html, body {
 }
 
 .hud-label {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: #dbe8f8;
 }
 
 .hud-value {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--text-main);
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #fff9eb;
   font-variant-numeric: tabular-nums;
+}
+
+.hud-pct {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--amber-hot);
+  font-variant-numeric: tabular-nums;
+  min-width: 32px;
 }
 
 .clock-value {
@@ -317,14 +331,6 @@ html, body {
 .oil-fill.regen {
   background: linear-gradient(90deg, #3a8aa8 0%, #6ce0d8 70%, #d8fff9 100%);
   box-shadow: 0 0 8px rgba(108, 224, 216, 0.45);
-}
-
-.hud-pct {
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: var(--amber-hot);
-  font-variant-numeric: tabular-nums;
-  min-width: 28px;
 }
 
 .hud-pct.regen {
@@ -496,18 +502,18 @@ html, body {
 }
 
 .tut-kicker {
-  font-size: 0.64rem;
+  font-size: 0.7rem;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.13em;
   color: var(--amber-hot);
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 
 .tut-text {
-  font-size: 0.78rem;
-  line-height: 1.35;
-  color: var(--text-main);
-  margin-bottom: 6px;
+  font-size: 0.82rem;
+  line-height: 1.38;
+  color: #fff9eb;
+  margin-bottom: 7px;
 }
 
 .tut-checks {
@@ -517,8 +523,9 @@ html, body {
 }
 
 .tut-check {
-  font-size: 0.7rem;
-  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #c8dcf2;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -610,26 +617,29 @@ html, body {
 }
 
 .inv-key {
-  font-size: 0.62rem;
+  font-size: 0.68rem;
+  font-weight: 800;
   color: var(--amber-hot);
-  background: rgba(247, 183, 76, 0.16);
-  border: 1px solid rgba(214, 168, 92, 0.35);
-  border-radius: 3px;
-  padding: 0 4px;
-  line-height: 1.35;
+  background: rgba(247, 183, 76, 0.22);
+  border: 1px solid rgba(232, 182, 96, 0.5);
+  border-radius: 4px;
+  padding: 1px 5px;
+  line-height: 1.3;
 }
 
 .inv-name {
   letter-spacing: 0.08em;
-  font-size: 0.66rem;
-  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #dce9fa;
 }
 
 .inv-count {
-  font-size: 0.84rem;
+  font-size: 0.92rem;
+  font-weight: 800;
   color: var(--amber-hot);
   font-variant-numeric: tabular-nums;
-  min-width: 12px;
+  min-width: 14px;
   text-align: right;
 }
 
@@ -687,12 +697,10 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 18px;
-  background: radial-gradient(circle at 50% 45%, rgba(12, 16, 26, 0.52) 0%, rgba(7, 10, 16, 0.84) 100%);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: radial-gradient(circle at 50% 45%, rgba(14, 24, 44, 0.56) 0%, rgba(8, 14, 28, 0.78) 100%);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.24s ease;
+  transition: opacity 0.22s ease;
   z-index: 25;
 }
 
@@ -719,7 +727,7 @@ html, body {
 }
 
 .overlay-screen.visible .overlay-card {
-  transform: translateY(0) scale(1);
+  transform: none;
 }
 
 .menu-forest-card {
@@ -1051,12 +1059,13 @@ html, body {
   color: var(--text-muted);
 }
 
+/* Sharper, brighter level cards & rating text */
 .lc-status {
-  font-size: 0.6rem;
+  font-size: 0.66rem;
   font-weight: 800;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 999px;
   white-space: nowrap;
 }
@@ -1531,7 +1540,9 @@ html, body {
   .hud-bar { flex: 0 0 46px; padding: 0 6px; gap: 4px; }
   .hud-group { gap: 4px; }
   .hud-label { display: none; }
-  .hud-pct { font-size: 0.62rem; min-width: 0; }
+  .hud-pct { font-size: 0.66rem; min-width: 0; }
+  .svg-ico { width: 18px; height: 18px; }
+  .inv-svg { width: 18px; height: 18px; }
   .meter-track { width: 38px; height: 7px; }
   .camp-track { width: 36px; }
   .level-timer-pill { padding: 3px 8px; gap: 5px; }

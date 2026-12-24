@@ -53,11 +53,11 @@
       const gx = Math.floor(t.x * 0.5);
       const gy = Math.floor(t.y * 0.5);
       const sway = Math.round(Math.sin(time * 2.1 + t.phase) * 0.8);
-      px(ctx, gx, gy, 1, 2, '#1d445c');
-      px(ctx, gx + sway, gy - 1, 1, 1, t.tall ? '#2f6a7a' : '#26586b');
-      px(ctx, gx + 2, gy, 1, 2, '#16354a');
+      px(ctx, gx, gy, 1, 2, '#2a617d');
+      px(ctx, gx + sway, gy - 1, 1, 1, t.tall ? '#4290a6' : '#35798f');
+      px(ctx, gx + 2, gy, 1, 2, '#215069');
       if (t.tall) {
-        px(ctx, gx + 2 + sway, gy - 1, 1, 1, '#26586b');
+        px(ctx, gx + 2 + sway, gy - 1, 1, 1, '#35798f');
       }
     }
   }

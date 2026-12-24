@@ -366,10 +366,10 @@
         const f = Math.floor(time * 7 + this.seed) % 2;
         const burning = this.burnFlash > 0;
 
-        // Targets hidden deep in darkness show faint eerie shadow; flashlight reveals full body!
+        // Targets hidden in moonlight show a readable shadowy silhouette; flashlight reveals full body!
         ctx.save();
         if (!this.revealed) {
-          ctx.globalAlpha = 0.22;
+          ctx.globalAlpha = 0.36;
         } else if (this.stunTimer > 0) {
           ctx.globalAlpha = Math.floor(time * 16) % 2 === 0 ? 0.45 : 0.9;
         }

@@ -774,19 +774,19 @@
   function drawPixelTree(ctx, x, y, variant) {
     const shade = variant > 0.5 ? 0 : 1;
     // Soft dark ground shadow under canopy
-    px(ctx, x + 2, y + 14, 16, 6, '#08121f');
-    px(ctx, x + 4, y + 13, 12, 2, '#091524');
+    px(ctx, x + 2, y + 14, 16, 6, '#0d1b2e');
+    px(ctx, x + 4, y + 13, 12, 2, '#102238');
 
     // Trunk
-    px(ctx, x + 8, y + 14, 4, 6, '#3a2720');
-    px(ctx, x + 9, y + 14, 2, 5, '#54392b');
-    px(ctx, x + 8, y + 15, 1, 4, '#241814');
+    px(ctx, x + 8, y + 14, 4, 6, '#4f3528');
+    px(ctx, x + 9, y + 14, 2, 5, '#734d38');
+    px(ctx, x + 8, y + 15, 1, 4, '#33221a');
 
-    // Tier 3 (bottom boughs)
-    const cDark = shade ? '#0f2536' : '#0c2030';
-    const cMid = shade ? '#17384d' : '#143347';
-    const cLit = shade ? '#214c61' : '#1d465a';
-    const cRim = '#316a7d';
+    // Tier 3 (brighter, crisp moonlit blue-teal pine boughs!)
+    const cDark = shade ? '#16384f' : '#123147';
+    const cMid = shade ? '#22526b' : '#1d4961';
+    const cLit = shade ? '#316f87' : '#2b647a';
+    const cRim = '#4ea1b8';
 
     px(ctx, x + 1, y + 12, 18, 3, cDark);
     px(ctx, x + 2, y + 10, 16, 3, cMid);
@@ -807,7 +807,7 @@
     px(ctx, x + 6, y + 2, 8, 4, cMid);
     px(ctx, x + 7, y + 1, 6, 3, cLit);
     px(ctx, x + 8, y + 0, 4, 2, cRim);
-    px(ctx, x + 9, y - 1, 2, 1, '#448296');
+    px(ctx, x + 9, y - 1, 2, 1, '#6ec3d9');
   }
 
   /**
@@ -815,29 +815,29 @@
    */
   function drawPixelRock(ctx, x, y, variant) {
     // Ground shadow
-    px(ctx, x + 2, y + 15, 16, 4, '#081221');
-    // Outer stone body
-    px(ctx, x + 3, y + 6, 14, 10, '#222f42');
-    px(ctx, x + 2, y + 8, 16, 7, '#222f42');
-    px(ctx, x + 5, y + 4, 10, 3, '#2b3a52');
+    px(ctx, x + 2, y + 15, 16, 4, '#0c1b2f');
+    // Outer stone body (lifted contrast!)
+    px(ctx, x + 3, y + 6, 14, 10, '#2e4059');
+    px(ctx, x + 2, y + 8, 16, 7, '#2e4059');
+    px(ctx, x + 5, y + 4, 10, 3, '#3b506e');
     // Mid facet
-    px(ctx, x + 4, y + 6, 11, 8, '#3d4f69');
-    px(ctx, x + 3, y + 9, 13, 5, '#35465e');
+    px(ctx, x + 4, y + 6, 11, 8, '#526a8c');
+    px(ctx, x + 3, y + 9, 13, 5, '#475e7d');
     // Highlighted moonlit top facet
-    px(ctx, x + 5, y + 5, 8, 4, '#5a6f8c');
-    px(ctx, x + 6, y + 5, 5, 2, '#7c93b2');
-    px(ctx, x + 4, y + 7, 3, 2, '#697f9c');
+    px(ctx, x + 5, y + 5, 8, 4, '#7691b5');
+    px(ctx, x + 6, y + 5, 5, 2, '#9eb8db');
+    px(ctx, x + 4, y + 7, 3, 2, '#86a2c7');
     // Crack detail
-    px(ctx, x + 10, y + 9, 1, 3, '#1e2938');
-    px(ctx, x + 11, y + 11, 2, 1, '#1e2938');
+    px(ctx, x + 10, y + 9, 1, 3, '#253447');
+    px(ctx, x + 11, y + 11, 2, 1, '#253447');
     // Moss cap on rock
     if (variant > 0.3) {
-      px(ctx, x + 4, y + 6, 5, 2, '#28524d');
-      px(ctx, x + 5, y + 5, 3, 1, '#397367');
-      px(ctx, x + 12, y + 12, 3, 2, '#28524d');
+      px(ctx, x + 4, y + 6, 5, 2, '#357066');
+      px(ctx, x + 5, y + 5, 3, 1, '#4c9987');
+      px(ctx, x + 12, y + 12, 3, 2, '#357066');
     }
     // Dark bottom edge
-    px(ctx, x + 3, y + 15, 14, 1, '#16202e');
+    px(ctx, x + 3, y + 15, 14, 1, '#1d2b3d');
   }
 
   /**
@@ -852,37 +852,37 @@
     // Shadow on ground
     px(ctx, x + 1, y + 15, 18, 3, 'rgba(6, 12, 24, 0.55)');
 
-    // Horizontal rails
+    // Horizontal rails (warmer, brighter wood!)
     if (left || (!up && !down)) {
-      px(ctx, x, y + 6, 10, 3, '#543927');
-      px(ctx, x, y + 6, 10, 1, '#7a5539');
-      px(ctx, x, y + 12, 10, 3, '#473021');
-      px(ctx, x, y + 12, 10, 1, '#684730');
+      px(ctx, x, y + 6, 10, 3, '#734d33');
+      px(ctx, x, y + 6, 10, 1, '#a6744e');
+      px(ctx, x, y + 12, 10, 3, '#63412b');
+      px(ctx, x, y + 12, 10, 1, '#946644');
     }
     if (right || (!up && !down)) {
-      px(ctx, x + 10, y + 6, 10, 3, '#543927');
-      px(ctx, x + 10, y + 6, 10, 1, '#7a5539');
-      px(ctx, x + 10, y + 12, 10, 3, '#473021');
-      px(ctx, x + 10, y + 12, 10, 1, '#684730');
+      px(ctx, x + 10, y + 6, 10, 3, '#734d33');
+      px(ctx, x + 10, y + 6, 10, 1, '#a6744e');
+      px(ctx, x + 10, y + 12, 10, 3, '#63412b');
+      px(ctx, x + 10, y + 12, 10, 1, '#946644');
     }
 
     // Vertical rails
     if (up) {
-      px(ctx, x + 8, y, 4, 10, '#543927');
-      px(ctx, x + 9, y, 1, 10, '#7a5539');
+      px(ctx, x + 8, y, 4, 10, '#734d33');
+      px(ctx, x + 9, y, 1, 10, '#a6744e');
     }
     if (down) {
-      px(ctx, x + 8, y + 10, 4, 10, '#473021');
-      px(ctx, x + 9, y + 10, 1, 10, '#684730');
+      px(ctx, x + 8, y + 10, 4, 10, '#63412b');
+      px(ctx, x + 9, y + 10, 1, 10, '#946644');
     }
 
     // Central sturdy wooden post
-    px(ctx, x + 7, y + 3, 6, 14, '#362319');
-    px(ctx, x + 8, y + 3, 4, 13, '#63432e');
-    px(ctx, x + 8, y + 3, 2, 12, '#855c3e');
+    px(ctx, x + 7, y + 3, 6, 14, '#4a3021');
+    px(ctx, x + 8, y + 3, 4, 13, '#85593b');
+    px(ctx, x + 8, y + 3, 2, 12, '#ad7851');
     // Post top cap
-    px(ctx, x + 7, y + 2, 6, 2, '#9c714d');
-    px(ctx, x + 7, y + 2, 3, 1, '#ba8c63');
+    px(ctx, x + 7, y + 2, 6, 2, '#c79263');
+    px(ctx, x + 7, y + 2, 3, 1, '#e3b07f');
     // Small iron nail dots
     px(ctx, x + 9, y + 7, 1, 1, '#262b36');
     px(ctx, x + 9, y + 13, 1, 1, '#262b36');
@@ -913,8 +913,8 @@
         const isDirt = ch === ',' || distToFire < 2.25;
 
         if (isDirt) {
-          // Earthy campsite soil / woodland footpath
-          const base = distToFire < 1.9 ? '#3d2e29' : '#2a2a36';
+          // Warm earthy campsite soil / brighter woodland footpath
+          const base = distToFire < 1.9 ? '#543e34' : '#3a3a4a';
           px(ctx, x, y, PT, PT, base);
           // Stippled pixel soil texture
           for (let i = 0; i < 8; i++) {
@@ -922,24 +922,24 @@
             const sx = x + Math.floor(ph * (PT - 2));
             const sy = y + Math.floor(hash2D(c * 5 + i, r * 29 + i) * (PT - 2));
             const col = distToFire < 2.0
-              ? (i % 2 === 0 ? '#4e3930' : '#312420')
-              : (i % 2 === 0 ? '#363646' : '#21222e');
+              ? (i % 2 === 0 ? '#694e40' : '#45332b')
+              : (i % 2 === 0 ? '#49495e' : '#303140');
             px(ctx, sx, sy, 2, 1, col);
           }
           // Subtle pebbles on trail
           if (h > 0.62) {
-            px(ctx, x + 5 + Math.floor(h * 8), y + 6 + Math.floor((1 - h) * 14), 2, 2, '#535e73');
+            px(ctx, x + 5 + Math.floor(h * 8), y + 6 + Math.floor((1 - h) * 14), 2, 2, '#6f7e99');
           }
         } else {
-          // Deep dark-blue night forest grass
-          const turf = h > 0.65 ? '#12273b' : (h > 0.3 ? '#0f2234' : '#0d1d2e');
+          // Bright crisp moonlit blue-teal night forest grass
+          const turf = h > 0.65 ? '#1c3b57' : (h > 0.3 ? '#18344e' : '#142d45');
           px(ctx, x, y, PT, PT, turf);
           // Soft mottled moss patches
           for (let i = 0; i < 4; i++) {
             const mh = hash2D(c * 7 + i, r * 11 + i);
             const mx = x + Math.floor(mh * (PT - 4));
             const my = y + Math.floor(hash2D(c * 19 + i, r * 3 + i) * (PT - 4));
-            px(ctx, mx, my, 4, 2, i % 2 === 0 ? '#163149' : '#0b1827');
+            px(ctx, mx, my, 4, 2, i % 2 === 0 ? '#224766' : '#12283d');
           }
           // Tiny night wildflowers / clover specks
           if (h > 0.88 && ch === '.') {
@@ -957,12 +957,12 @@
         if (isDirt) {
           if (r > 0 && grid[r - 1][c] === '.') {
             for (let gx = 1; gx < PT - 1; gx += 4) {
-              px(ctx, x + gx, y, 2, 1, '#12273b');
+              px(ctx, x + gx, y, 2, 1, '#1d3e59');
             }
           }
           if (r < C.ROWS - 1 && grid[r + 1][c] === '.') {
             for (let gx = 2; gx < PT - 1; gx += 4) {
-              px(ctx, x + gx, y + PT - 1, 2, 1, '#12273b');
+              px(ctx, x + gx, y + PT - 1, 2, 1, '#1d3e59');
             }
           }
         }
@@ -980,9 +980,9 @@
     // Pass 3: Soft campfire scorch ring right at the center dirt clearing
     const cx = Math.floor(cfCol * PT + PT * 0.5);
     const cy = Math.floor(cfRow * PT + PT * 0.5);
-    px(ctx, cx - 16, cy - 11, 32, 22, '#31231f');
-    px(ctx, cx - 13, cy - 9, 26, 18, '#422e27');
-    px(ctx, cx - 10, cy - 7, 20, 14, '#54382c');
+    px(ctx, cx - 16, cy - 11, 32, 22, '#47332b');
+    px(ctx, cx - 13, cy - 9, 26, 18, '#5c4034');
+    px(ctx, cx - 10, cy - 7, 20, 14, '#734f3d');
 
     // Pass 4: Trees, Rocks & Wooden Fences (drawn row-by-row for clean depth overlap!)
     for (let r = 0; r < C.ROWS; r++) {

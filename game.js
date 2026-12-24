@@ -270,10 +270,10 @@
       shakeTime = Math.max(shakeTime, duration);
     }
 
-    // ---- Responsive Canvas Sizing ----
+    // ---- Responsive HiDPI-Sharp Canvas Sizing ----
     function resizeCanvas() {
       const rect = stage.getBoundingClientRect();
-      const pad = window.innerWidth <= 780 ? 12 : 20;
+      const pad = window.innerWidth <= 780 ? 10 : 18;
       const availW = Math.max(240, rect.width - pad);
       const availH = Math.max(180, rect.height - pad);
       const aspect = C.WORLD_W / C.WORLD_H;
@@ -285,11 +285,17 @@
         cssW = cssH * aspect;
       }
 
-      canvas.style.width = `${Math.floor(cssW)}px`;
-      canvas.style.height = `${Math.floor(cssH)}px`;
-      // Crisp 960x560 display backing; pixelCanvas (480x280) blits at exact 2x nearest-neighbor!
-      canvas.width = C.WORLD_W;
-      canvas.height = C.WORLD_H;
+      // Snap CSS display dimensions to clean even integers to minimize pixel shimmer
+      const snapW = Math.max(240, Math.floor(cssW / 2) * 2);
+      const snapH = Math.max(140, Math.floor(cssH / 2) * 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      canvas.style.width = `${snapW}px`;
+      canvas.style.height = `${snapH}px`;
+      // HiDPI backing keeps floating text, prompts, and target arrows razor-sharp on Retina/125%+ screens!
+      canvas.width = Math.round(C.WORLD_W * dpr);
+      canvas.height = Math.round(C.WORLD_H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.imageSmoothingEnabled = false;
     }
 
@@ -1986,21 +1992,21 @@
       }
       ctx.drawImage(pixelCanvas, 0, 0, PIX_W, PIX_H, 0, 0, C.WORLD_W, C.WORLD_H);
 
-      // Subtle cool-blue outer vignette
+      // Subtle outer vignette (lightened so forest corners remain bright & readable!)
       const vig = ctx.createRadialGradient(
-        C.WORLD_W * 0.5, C.WORLD_H * 0.5, C.WORLD_H * 0.36,
-        C.WORLD_W * 0.5, C.WORLD_H * 0.5, C.WORLD_W * 0.65
+        C.WORLD_W * 0.5, C.WORLD_H * 0.5, C.WORLD_H * 0.42,
+        C.WORLD_W * 0.5, C.WORLD_H * 0.5, C.WORLD_W * 0.68
       );
       vig.addColorStop(0, 'rgba(0,0,0,0)');
-      vig.addColorStop(1, 'rgba(4, 9, 22, 0.38)');
+      vig.addColorStop(1, 'rgba(6, 14, 30, 0.20)');
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, C.WORLD_W, C.WORLD_H);
 
-      // Clear directional target indicators around the central camp (shows every active target's direction!)
+      // Clear directional target indicators around the central camp (crisp outlined badges!)
       if (mode === 'playing' && level.campfire) {
         const cf = level.campfire;
-        const ringR = 54;
-        ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+        const ringR = 56;
+        ctx.font = '800 11px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         for (let i = 0; i < enemies.length; i++) {
@@ -2013,33 +2019,39 @@
           const ang = Math.atan2(dy, dx);
           const ix = cf.x + Math.cos(ang) * ringR;
           const iy = cf.y + Math.sin(ang) * ringR;
-          const pulse = 0.72 + Math.sin(totalTime * 10 + e.seed) * 0.25;
+          const pulse = 0.86 + Math.sin(totalTime * 10 + e.seed) * 0.14;
           const color = e.state === 'raid'
-            ? `rgba(255, 86, 98, ${pulse.toFixed(2)})`
-            : `rgba(255, 206, 96, ${pulse.toFixed(2)})`;
+            ? `rgba(255, 92, 106, ${pulse.toFixed(2)})`
+            : `rgba(255, 214, 102, ${pulse.toFixed(2)})`;
 
           ctx.save();
           ctx.translate(ix, iy);
           ctx.rotate(ang);
           ctx.fillStyle = color;
+          ctx.strokeStyle = 'rgba(6, 12, 24, 0.9)';
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.moveTo(7, 0);
-          ctx.lineTo(-4, -5);
+          ctx.moveTo(8, 0);
+          ctx.lineTo(-4, -5.5);
           ctx.lineTo(-2, 0);
-          ctx.lineTo(-4, 5);
+          ctx.lineTo(-4, 5.5);
           ctx.closePath();
           ctx.fill();
+          ctx.stroke();
           ctx.restore();
 
-          // Tiny crisp direction tag behind arrow
+          // High-contrast crisp direction badge behind arrow
           if (e.approach) {
-            ctx.fillStyle = 'rgba(7, 14, 28, 0.78)';
-            const tx = cf.x + Math.cos(ang) * (ringR - 14);
-            const ty = cf.y + Math.sin(ang) * (ringR - 14);
+            const tx = cf.x + Math.cos(ang) * (ringR - 16);
+            const ty = cf.y + Math.sin(ang) * (ringR - 16);
+            ctx.fillStyle = 'rgba(8, 16, 32, 0.9)';
+            ctx.strokeStyle = e.state === 'raid' ? '#ff6f7d' : '#ffd166';
+            ctx.lineWidth = 1.25;
             ctx.beginPath();
-            ctx.arc(tx, ty, 8, 0, Math.PI * 2);
+            ctx.arc(tx, ty, 9.5, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = e.state === 'raid' ? '#ff99a2' : '#ffe6a1';
+            ctx.stroke();
+            ctx.fillStyle = e.state === 'raid' ? '#ffb0b8' : '#fff0b3';
             ctx.fillText(e.approach, tx, ty + 0.5);
           }
         }
@@ -2048,17 +2060,20 @@
 
       // Crisp readable interaction prompt ([E] WOOD / FUEL / REPAIR or campfire use!)
       if (mode === 'playing' && settings.showHints) {
-        ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
+        ctx.font = '800 12px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
         const drawPrompt = (px, py, label, accent) => {
-          const w = Math.max(58, label.length * 7 + 16);
-          ctx.fillStyle = 'rgba(7, 14, 28, 0.88)';
-          ctx.fillRect(Math.round(px - w * 0.5), Math.round(py - 11), w, 17);
+          const w = Math.max(70, Math.ceil(ctx.measureText(label).width) + 18);
+          const x0 = Math.round(px - w * 0.5);
+          const y0 = Math.round(py - 11);
+          ctx.fillStyle = 'rgba(7, 14, 28, 0.94)';
+          ctx.fillRect(x0, y0, w, 20);
           ctx.strokeStyle = accent;
-          ctx.lineWidth = 1.2;
-          ctx.strokeRect(Math.round(px - w * 0.5), Math.round(py - 11), w, 17);
-          ctx.fillStyle = accent;
-          ctx.fillText(label, px, py + 1);
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(x0, y0, w, 20);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(label, px, y0 + 10.5);
         };
 
         if (nearbyResource) {
@@ -2083,18 +2098,22 @@
         }
       }
 
-      // Crisp readable floating popups on top
-      ctx.font = 'bold 13px "Segoe UI", system-ui, sans-serif';
+      // Crisp readable floating popups on top (high-contrast dark stroke + larger font!)
+      ctx.font = '800 14px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
       for (let i = 0; i < floatingTexts.length; i++) {
         const ft = floatingTexts[i];
         const a = C.clamp(1 - ft.age / ft.life, 0, 1);
         ctx.globalAlpha = a;
-        ctx.fillStyle = 'rgba(4, 9, 20, 0.8)';
-        ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = 'rgba(4, 9, 20, 0.94)';
+        ctx.strokeText(ft.text, Math.round(ft.x), Math.round(ft.y));
         ctx.fillStyle = ft.color;
-        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
       }
+      ctx.textBaseline = 'alphabetic';
       ctx.globalAlpha = 1;
       // Crisp impact flash & smooth cinematic fade-in curtain
       if (screenFlash.alpha > 0.01) {
