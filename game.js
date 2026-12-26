@@ -98,6 +98,7 @@
     let fireflies = [];
 
     let lastCampAlertTime = -10;
+    let campAutoRefilling = false;
     let inventory = { wood: 0, fuel: 0, repair: 0 };
     let nightStartInventory = { wood: 0, fuel: 0, repair: 0 };
     let nearbyResource = null;
@@ -335,6 +336,7 @@
       floatingTexts = [];
       elapsedNight = 0;
       lastCampAlertTime = -10;
+      campAutoRefilling = false;
       nearbyResource = null;
       nearbyLantern = null;
       nearbyDefence = null;
@@ -1411,11 +1413,25 @@
           burn += brokenCount * 0.22;
         }
         cf.fuel = Math.max(0, cf.fuel - burn * dt);
+        if (currentNight === 4 || currentNight === 5) {
+          const triggerFuel = currentNight === 4 ? 35 : 25;
+          const targetFuel = currentNight === 4 ? 70 : 55;
+          if (!campAutoRefilling && cf.fuel <= triggerFuel) {
+            campAutoRefilling = true;
+            ui.showToast('Campfire auto-refill', 2000);
+          }
+          if (campAutoRefilling) {
+            cf.fuel = Math.min(cf.maxFuel, cf.fuel + 5 * dt);
+            if (cf.fuel >= targetFuel) {
+              campAutoRefilling = false;
+            }
+          }
+        }
         if (cf.fuel <= 0) {
           handleGameOver('The central campfire ran out of fuel.');
           return;
         }
-        if (cf.fuel <= 25 && totalTime - lastCampAlertTime > 6) {
+        if (!campAutoRefilling && cf.fuel <= 25 && totalTime - lastCampAlertTime > 6) {
           lastCampAlertTime = totalTime;
           ui.showToast('CAMPFIRE FUEL LOW — PRESS F NEAR FIRE', 2400);
         }
