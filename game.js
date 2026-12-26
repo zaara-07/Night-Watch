@@ -1326,7 +1326,7 @@
 
       // Gradual 3-phase difficulty escalation in Level 5 (Until Sunrise!)
       if (level.sunriseMode) {
-        const newPhase = elapsedNight >= 66 ? 3 : (elapsedNight >= 33 ? 2 : 1);
+        const newPhase = elapsedNight >= 60 ? 3 : (elapsedNight >= 30 ? 2 : 1);
         if (newPhase > sunriseState.phase) {
           sunriseState.phase = newPhase;
           sunriseState.waveIndex = 0;
