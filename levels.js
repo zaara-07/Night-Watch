@@ -23,8 +23,8 @@
     {
       name: 'The First Watch',
       nightNumber: 1,
-      parSeconds: 90,
-      survivalSeconds: 90,
+      parSeconds: 65,
+      survivalSeconds: 65,
       tutorialMode: true,
       maxActiveTargets: 1,
       map: [
@@ -96,8 +96,8 @@
     {
       name: 'Double Trouble',
       nightNumber: 2,
-      parSeconds: 90,
-      survivalSeconds: 90,
+      parSeconds: 85,
+      survivalSeconds: 85,
       doubleTroubleMode: true,
       maxActiveTargets: 2,
       flashlightHalfCone: 0.42, // tighter precision beam (~48 deg) than Level 1 (~64 deg)!
@@ -225,8 +225,8 @@
     {
       name: 'The Fogbound Watch',
       nightNumber: 3,
-      parSeconds: 90,
-      survivalSeconds: 90,
+      parSeconds: 100,
+      survivalSeconds: 100,
       fogLevelMode: true,
       thickFog: true,
       visibilityScale: 0.84,
@@ -565,8 +565,8 @@
     {
       name: 'Until Sunrise',
       nightNumber: 5,
-      parSeconds: 90,
-      survivalSeconds: 90,
+      parSeconds: 100,
+      survivalSeconds: 100,
       sunriseMode: true,
       heavyRain: true,
       windEnabled: true,
