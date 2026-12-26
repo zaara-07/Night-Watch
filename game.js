@@ -515,6 +515,7 @@
         bestScore
       });
 
+      const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window);
       if (!settings.showHints) {
         ui.updateTutorial(null);
       } else if (mode === 'playing' && level.tutorialMode) {
@@ -525,9 +526,11 @@
           ui.updateTutorial({
             active: true,
             kicker: 'STEP 1 OF 2 · FLASHLIGHT',
-            text: 'Move your mouse to aim the flashlight and banish the shadow approaching camp.',
+            text: isTouch
+              ? 'Drag on the screen to aim the flashlight and banish the shadow approaching camp.'
+              : 'Move your mouse to aim the flashlight and banish the shadow approaching camp.',
             checks: [
-              { label: 'Aim flashlight with Mouse', done: tutorial.aimed },
+              { label: isTouch ? 'Aim flashlight by touching the screen' : 'Aim flashlight with Mouse', done: tutorial.aimed },
               { label: `Protect camp (${Math.min(1, tutorial.banished)}/1 shadow)`, done: tutorial.banished >= 1 }
             ]
           });
@@ -535,10 +538,12 @@
           ui.updateTutorial({
             active: true,
             kicker: 'STEP 2 OF 2 · CAMP SUPPLIES',
-            text: 'Collect Wood, Fuel, or Repair [E] around the obstacles, then press [E] at the campfire.',
+            text: isTouch
+              ? 'Use the D-pad to move, walk up to supplies, and tap them in the bar below near camp.'
+              : 'Collect Wood, Fuel, or Repair [E] around the obstacles, then press [E] at the campfire.',
             checks: [
-              { label: 'Collect a supply [E]', done: tutorial.collected >= 1 },
-              { label: 'Use supply at campfire [E]', done: tutorial.usedAtCamp },
+              { label: isTouch ? 'Collect a supply' : 'Collect a supply [E]', done: tutorial.collected >= 1 },
+              { label: isTouch ? 'Tap supply at campfire' : 'Use supply at campfire [E]', done: tutorial.usedAtCamp },
               { label: `Survive timer (${mm}:${ss})`, done: secsLeft <= 0 }
             ]
           });
