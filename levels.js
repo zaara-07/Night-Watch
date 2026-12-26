@@ -376,17 +376,17 @@
     {
       name: 'The Stormbound Watch',
       nightNumber: 4,
-      parSeconds: 115,
-      survivalSeconds: 115,
+      parSeconds: 108,
+      survivalSeconds: 108,
       stormLevelMode: true,
       heavyRain: true,
       windEnabled: true,
       unstableFire: true,
       thickFog: true,
-      visibilityScale: 0.80,
-      flashlightHalfCone: 0.38,
-      campBurnRate: 1.72,
-      resourceRespawnScale: 1.45,
+      visibilityScale: 0.82,
+      flashlightHalfCone: 0.385,
+      campBurnRate: 1.60,
+      resourceRespawnScale: 1.20,
       maxActiveTargets: 3,
       map: [
         'TTTTTTTTTTT,,TTTTTTTTTTT', // 0
@@ -453,7 +453,7 @@
           type: 'stalker',
           approach: 'W',
           initialDelay: 1.8,
-          speedScale: 1.12,
+          speedScale: 1.08,
           waypoints: [
             { col: 3.5, row: 6.5 }, { col: 5.5, row: 6.5 }
           ]
@@ -462,7 +462,7 @@
           type: 'stalker',
           approach: 'E',
           initialDelay: 2.2,
-          speedScale: 1.12,
+          speedScale: 1.08,
           waypoints: [
             { col: 19.5, row: 6.5 }, { col: 17.5, row: 6.5 }
           ]
@@ -471,7 +471,7 @@
           type: 'warden',
           approach: 'N',
           initialDelay: 2.8,
-          speedScale: 1.1,
+          speedScale: 1.07,
           waypoints: [
             { col: 11.5, row: 1.9 }, { col: 11.5, row: 3.2 }
           ]
@@ -481,40 +481,40 @@
         {
           label: 'W, E & N',
           targets: [
-            { type: 'stalker', approach: 'W', col: 3.5, row: 6.5, speedScale: 1.14 },
-            { type: 'wisp',    approach: 'E', col: 19.5, row: 6.5, speedScale: 1.14 },
-            { type: 'warden',  approach: 'N', col: 11.5, row: 1.9, speedScale: 1.12 }
+            { type: 'stalker', approach: 'W', col: 3.5, row: 6.5, speedScale: 1.09 },
+            { type: 'wisp',    approach: 'E', col: 19.5, row: 6.5, speedScale: 1.09 },
+            { type: 'warden',  approach: 'N', col: 11.5, row: 1.9, speedScale: 1.08 }
           ]
         },
         {
           label: 'S, W & E',
           targets: [
-            { type: 'warden',  approach: 'S', col: 11.5, row: 11.4, speedScale: 1.14 },
-            { type: 'stalker', approach: 'W', col: 3.5, row: 6.5, speedScale: 1.16 },
-            { type: 'wisp',    approach: 'E', col: 19.5, row: 6.5, speedScale: 1.16 }
+            { type: 'warden',  approach: 'S', col: 11.5, row: 11.4, speedScale: 1.09 },
+            { type: 'stalker', approach: 'W', col: 3.5, row: 6.5, speedScale: 1.10 },
+            { type: 'wisp',    approach: 'E', col: 19.5, row: 6.5, speedScale: 1.10 }
           ]
         },
         {
           label: 'NW, NE & S',
           targets: [
-            { type: 'stalker', approach: 'NW', col: 5.0, row: 1.9, speedScale: 1.16 },
-            { type: 'wisp',    approach: 'NE', col: 18.0, row: 1.9, speedScale: 1.18 },
-            { type: 'warden',  approach: 'S',  col: 11.5, row: 11.4, speedScale: 1.14 }
+            { type: 'stalker', approach: 'NW', col: 5.0, row: 1.9, speedScale: 1.10 },
+            { type: 'wisp',    approach: 'NE', col: 18.0, row: 1.9, speedScale: 1.11 },
+            { type: 'warden',  approach: 'S',  col: 11.5, row: 11.4, speedScale: 1.09 }
           ]
         },
         {
           label: 'N, SW & SE',
           targets: [
-            { type: 'warden',  approach: 'N',  col: 11.5, row: 1.9, speedScale: 1.16 },
-            { type: 'stalker', approach: 'SW', col: 5.0, row: 11.4, speedScale: 1.16 },
-            { type: 'wisp',    approach: 'SE', col: 18.0, row: 11.4, speedScale: 1.18 }
+            { type: 'warden',  approach: 'N',  col: 11.5, row: 1.9, speedScale: 1.11 },
+            { type: 'stalker', approach: 'SW', col: 5.0, row: 11.4, speedScale: 1.11 },
+            { type: 'wisp',    approach: 'SE', col: 18.0, row: 11.4, speedScale: 1.12 }
           ]
         }
       ],
       movingObstacles: [
         {
           // Rolling storm log across West approach
-          w: 22, h: 48, speed: 68,
+          w: 22, h: 48, speed: 58,
           points: [
             { col: 5.2, row: 4.8 },
             { col: 5.2, row: 8.4 }
@@ -522,7 +522,7 @@
         },
         {
           // Rolling storm log across East approach
-          w: 22, h: 48, speed: 72,
+          w: 22, h: 48, speed: 62,
           points: [
             { col: 17.6, row: 8.4 },
             { col: 17.6, row: 4.8 }
@@ -530,7 +530,7 @@
         },
         {
           // Sweeping barrier log across North clearing path
-          w: 52, h: 20, speed: 64,
+          w: 52, h: 20, speed: 55,
           points: [
             { col: 9.2, row: 2.8 },
             { col: 13.8, row: 2.8 }
@@ -541,7 +541,7 @@
         {
           type: 'orb',
           radius: 13,
-          speed: 94,
+          speed: 89,
           points: [
             { col: 3.6, row: 5.0 },
             { col: 3.6, row: 8.4 }
@@ -550,7 +550,7 @@
         {
           type: 'orb',
           radius: 13,
-          speed: 96,
+          speed: 90,
           points: [
             { col: 19.4, row: 8.0 },
             { col: 19.4, row: 5.2 }
