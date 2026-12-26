@@ -1326,7 +1326,7 @@
 
       // Gradual 3-phase difficulty escalation in Level 5 (Until Sunrise!)
       if (level.sunriseMode) {
-        const newPhase = elapsedNight >= 120 ? 3 : (elapsedNight >= 60 ? 2 : 1);
+        const newPhase = elapsedNight >= 60 ? 3 : (elapsedNight >= 30 ? 2 : 1);
         if (newPhase > sunriseState.phase) {
           sunriseState.phase = newPhase;
           sunriseState.waveIndex = 0;
@@ -1414,14 +1414,14 @@
         }
         cf.fuel = Math.max(0, cf.fuel - burn * dt);
         if (currentNight === 4 || currentNight === 5) {
-          const triggerFuel = currentNight === 4 ? 35 : 25;
-          const targetFuel = currentNight === 4 ? 70 : 55;
+          const triggerFuel = currentNight === 4 ? 30 : 20;
+          const targetFuel = currentNight === 4 ? 55 : 40;
           if (!campAutoRefilling && cf.fuel <= triggerFuel) {
             campAutoRefilling = true;
             ui.showToast('Campfire auto-refill', 2000);
           }
           if (campAutoRefilling) {
-            cf.fuel = Math.min(cf.maxFuel, cf.fuel + 5 * dt);
+            cf.fuel = Math.min(cf.maxFuel, cf.fuel + 3 * dt);
             if (cf.fuel >= targetFuel) {
               campAutoRefilling = false;
             }
